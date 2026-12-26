@@ -82,6 +82,9 @@ practice this affects only registers with very long asset names or tags. The not
 under the Findings heading says so, and the Excel report
 (chapter [15](15-xlsx-report.md)) keeps the full text.
 
+A row that needs more than a page, such as one with a very long tag without a
+space, goes on over the next page. No other row is cut in two.
+
 The Value column is shorter: each finding keeps at most 200 characters of the
 value (chapter [10](10-reading-findings.md#the-value-column)), and a long one
 wraps within its column.

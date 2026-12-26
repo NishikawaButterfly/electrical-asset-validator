@@ -4,9 +4,12 @@ import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api import router
@@ -19,6 +22,13 @@ from .retention import enforce_retention
 # Windows keeps the types of files in its registry, where any program can change them. A browser
 # does not run a module that comes as text, so the page would stay empty.
 _PAGE_TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
+
+
+async def _refuse_request(_request: Request, refusal: Exception) -> JSONResponse:
+    """Say what is wrong without the value, which a JSON answer may be unable to hold."""
+    errors = cast("RequestValidationError", refusal).errors()
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -45,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=openapi_url,
         lifespan=lifespan,
     )
+    application.add_exception_handler(RequestValidationError, _refuse_request)
     application.state.settings = runtime_settings
     application.state.engine = engine
     application.state.session_factory = session_factory

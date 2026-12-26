@@ -8,7 +8,6 @@ from typing import Any, cast
 from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
-from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
@@ -19,6 +18,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
+    Flowable,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -31,6 +31,8 @@ from .finding_value import escaped, missing_value
 from .ingest import CANONICAL_COLUMNS
 from .pdf_text import BOLD, REGULAR, REPLACEMENT, compose, printed
 
+# XML does not allow these characters, so a workbook cannot hold them.
+NOT_IN_A_WORKBOOK = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 HEADER_FILL = PatternFill("solid", fgColor="123B5D")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
 # Tells what a report says from what a register says.
@@ -58,9 +60,8 @@ def _utc_isoformat(value: datetime) -> str:
 
 def _append_excel_row(sheet: Worksheet, values: list[Any] | tuple[Any, ...]) -> int:
     """Append a row and return its number."""
-    # The workbook format cannot hold these characters, and openpyxl refuses them.
     row_values = [
-        ILLEGAL_CHARACTERS_RE.sub(lambda found: escaped(found[0]), value)
+        NOT_IN_A_WORKBOOK.sub(lambda found: escaped(found[0]), value)
         if isinstance(value, str)
         else value
         for value in values
@@ -216,6 +217,15 @@ class _ReportCanvas(Canvas):
         super().save()
 
 
+class _FindingsTable(Table):
+    """A table that cuts a row in two only when an empty page is not enough for it."""
+
+    def split(self, availWidth: float, availHeight: float) -> list[Flowable]:
+        # reportlab gives this mark to what it moves to the next page because it does not fit.
+        self.splitInRow = int(hasattr(self, "_postponed"))
+        return super().split(availWidth, availHeight)
+
+
 def build_pdf_report(validation: ValidationRun) -> bytes:
     output = BytesIO()
     document = SimpleDocTemplate(
@@ -296,7 +306,7 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
                     Paragraph(pdf_text(issue.suggestion), body),
                 ]
             )
-        issue_table = Table(
+        issue_table = _FindingsTable(
             issue_data,
             repeatRows=1,
             colWidths=[width * mm for width in (17, 36, 12, 24, 24, 35, 86, 34)],

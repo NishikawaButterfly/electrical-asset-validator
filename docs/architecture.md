@@ -140,9 +140,9 @@ A finding stores the value that its rule rejected, made ready to show by
 text. The record of the row is not enough: it has `10000000` where the register
 says `1e7`. The value is cut to 200 characters, because 10,000 findings may each
 be about a cell of 32,767. A character that Python's `str.isprintable` rejects is
-written as its escape in a Python string, such as `\x07`. A workbook cannot hold
-most control characters, so the XLSX report writes those that openpyxl refuses in
-the same way in each of its cells.
+written as its escape in a Python string, such as `\x07`. XML does not allow most
+control characters, nor U+FFFE and U+FFFF, so the XLSX report writes them in the
+same way in each of its cells.
 
 ### One embedded font in the PDF report
 
