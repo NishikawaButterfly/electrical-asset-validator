@@ -57,16 +57,16 @@ findings that say nothing about the data — see chapter
 Ten findings, in the order the page shows them:
 
 ```
-warning  NAMING_NORMALIZATION       row 8   PDU-B-01   status       Use the canonical lowercase status value.                     → active
-error    REQUIRED_FIELD             row 9   UPS-C-01   status       'status' is required.
-error    REQUIRED_FIELD             row 14  PMP-C-03   power_kw     'power_kw' is required.
-error    VALUE_OUT_OF_RANGE         row 21  LGT-C-202  voltage_v    'voltage_v' must be greater than 0 and no greater than 1,000,000.
-error    INVALID_STATUS             row 22  HTR-C-01   status       Status must be one of: active, standby, maintenance, decommissioned.
-error    DUPLICATE_ASSET_TAG        row 17  FAN-C-02   asset_tag    Asset tag 'FAN-C-02' occurs more than once.
-error    DUPLICATE_ASSET_TAG        row 18  FAN-C-02   asset_tag    Asset tag 'FAN-C-02' occurs more than once.
-warning  UNKNOWN_PANEL_REFERENCE    row 15  CHL-C-01   panel_tag    Panel 'PNL-C-ROOF' is not present in this register.
-warning  MISSING_PANEL_REFERENCE    row 23  EF-C-01    panel_tag    A non-panel asset should reference its supplying panel.
-warning  MISSING_CIRCUIT_REFERENCE  row 23  EF-C-01    circuit_ref  A non-panel asset should reference its supplying circuit.
+warning  NAMING_NORMALIZATION       row 8   PDU-B-01   status       Active      Use the canonical lowercase status value. → active
+error    REQUIRED_FIELD             row 9   UPS-C-01   status       no value    'status' is required.
+error    REQUIRED_FIELD             row 14  PMP-C-03   power_kw     no value    'power_kw' is required.
+error    VALUE_OUT_OF_RANGE         row 21  LGT-C-202  voltage_v    -230        'voltage_v' must be greater than 0 and no greater than 1,000,000.
+error    INVALID_STATUS             row 22  HTR-C-01   status       in service  Status must be one of: active, standby, maintenance, decommissioned.
+error    DUPLICATE_ASSET_TAG        row 17  FAN-C-02   asset_tag    FAN-C-02    Asset tag 'FAN-C-02' occurs more than once.
+error    DUPLICATE_ASSET_TAG        row 18  FAN-C-02   asset_tag    FAN-C-02    Asset tag 'FAN-C-02' occurs more than once.
+warning  UNKNOWN_PANEL_REFERENCE    row 15  CHL-C-01   panel_tag    PNL-C-ROOF  Panel 'PNL-C-ROOF' is not present in this register.
+warning  MISSING_PANEL_REFERENCE    row 23  EF-C-01    panel_tag    no value    A non-panel asset should reference its supplying panel.
+warning  MISSING_CIRCUIT_REFERENCE  row 23  EF-C-01    circuit_ref  no value    A non-panel asset should reference its supplying circuit.
 ```
 
 Read as an engineer rather than as a list, this is four separate conversations:

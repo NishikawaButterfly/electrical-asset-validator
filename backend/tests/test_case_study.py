@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+from openpyxl import load_workbook
 
 from electrical_asset_validator.services.comparison import compare_datasets
 from electrical_asset_validator.services.ingest import (
@@ -78,3 +79,14 @@ def test_case_study_walkthrough_remains_reproducible() -> None:
     # The documented refusal: a duplicate tag blocks the revision diff.
     with pytest.raises(DatasetError, match="duplicate asset_tag 'FAN-C-02'"):
         compare_datasets(as_received, corrected)
+
+
+def test_the_committed_report_shows_the_value_of_each_finding() -> None:
+    findings = validate_dataset(_case_study("register-as-received.csv")).findings
+    report = PROJECT_ROOT / "docs" / "case-study" / "register-as-received-report.xlsx"
+
+    [heading, *rows] = load_workbook(report)["Issues"].values
+
+    assert [(row[1], row[2], row[heading.index("value")]) for row in rows] == [
+        (finding.rule, finding.row, finding.value or "no value") for finding in findings
+    ]

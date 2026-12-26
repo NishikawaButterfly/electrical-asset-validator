@@ -13,7 +13,8 @@ A validation stores, on the server, for as long as the deployment keeps it:
 - The **filename** you uploaded.
 - The **nine canonical columns of every row**, as accepted — your register's
   data, in the database.
-- Every **finding**, with its message, row, asset tag, field, and suggestion.
+- Every **finding**, with its message, row, asset tag, field, suggestion, and the
+  value it objects to, up to 200 characters.
 - The score, the counts, the timestamp, and the version of the software.
 - The **source column headers** of your file.
 

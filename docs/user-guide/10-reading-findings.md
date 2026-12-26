@@ -5,7 +5,7 @@
 ## The findings table
 
 Below the score panels, headed **Validation issues**, with a badge on the right
-showing the total. Six columns:
+showing the total. Seven columns:
 
 | Column | What is in it |
 |--------|---------------|
@@ -13,11 +13,39 @@ showing the total. Six columns:
 | **Rule** | The rule name, with the field it applies to underneath |
 | **Row** | The line number in your file, or a dash for findings about the file as a whole |
 | **Asset** | The asset tag from that row, or a dash when the tag itself is missing |
+| **Value** | The value that the rule rejected, or `no value` in grey; see [below](#the-value-column) |
 | **Message** | The full message from chapter [9](09-rule-reference.md) |
 | **Suggestion** | A corrected value you can paste back, or a dash |
 
 Fifteen rows per page, with **Page 1 of N** and arrows at the bottom, and a line
 reading `Showing 1–15 of 150`.
+
+## The Value column
+
+It shows what your register says in that cell, so that you can judge most findings
+without opening the file: `-230` for a voltage, `in service` for a status.
+
+- **It is what you wrote, without the spaces around it.** `-230.0` and `1e7` are
+  shown like that, although the software reads them as `-230` and `10000000`. A
+  number in an XLSX file is shown as the workbook stores it, without the format
+  of its cell.
+- **`no value`** in grey means that there is nothing to show: the cell is empty,
+  the column is missing, or the finding is a notice about the whole file.
+- **A duplicate or a link between rows shows what ties them,** in the form in
+  which the software compares it. Two rows tagged `FAN-004` and `fan 004` both
+  show `FAN-004`; a circuit used twice shows the circuit. When a load is in
+  another location than its panel, or its panel is not a panel, the value is the
+  tag of that panel.
+- **An unexpected column shows its heading** as your file has it.
+- **It is cut to 200 characters** and then ends with an ellipsis. A cell can have
+  32,767 characters, and 10,000 findings of that length would fit neither the page
+  nor the reports.
+- **A character that you could not see is written as an escape,** in the notation
+  of Python: `\x07` for a control character, `\t` for a tab, `\n` for a line break,
+  `\xa0` for a no-break space, `\u200b` for a zero-width space. Repeated spaces are
+  shown as they are.
+- **`not recorded`** in grey appears for a validation made before the software
+  stored the value. Validate the file again to see it.
 
 ## The order findings come in
 
@@ -39,18 +67,18 @@ For `invalid-register.csv` that produces this order, and row 12 comes before row
 17 and 18, which come before row 15:
 
 ```
-error    VALUE_OUT_OF_RANGE       12   LGT-101   power_kw
-error    ASSET_TAG_FORMAT         17   MTR 009   asset_tag    suggestion: MTR-009
-error    INVALID_NUMBER           17   MTR 009   power_kw
-error    INVALID_STATUS           17   MTR 009   status
-error    REQUIRED_FIELD           18   —         asset_tag
-error    DUPLICATE_ASSET_TAG      15   FAN-004   asset_tag
-error    DUPLICATE_ASSET_TAG      16   FAN-004   asset_tag
-warning  PANEL_LOCATION_MISMATCH  10   MTR-002   panel_tag    suggestion: Plant Room A
-warning  MISSING_PANEL_REFERENCE  15   FAN-004   panel_tag
-warning  UNKNOWN_PANEL_REFERENCE  17   MTR 009   panel_tag
-warning  PANEL_LOCATION_MISMATCH  18   —         panel_tag    suggestion: Loading Dock
-warning  POSSIBLE_TYPO            10   MTR-002   location     suggestion: Plant Room A
+error    VALUE_OUT_OF_RANGE       12   LGT-101   power_kw   -2.4
+error    ASSET_TAG_FORMAT         17   MTR 009   asset_tag  MTR 009        suggestion: MTR-009
+error    INVALID_NUMBER           17   MTR 009   power_kw   not-a-number
+error    INVALID_STATUS           17   MTR 009   status     commissioning
+error    REQUIRED_FIELD           18   —         asset_tag  no value
+error    DUPLICATE_ASSET_TAG      15   FAN-004   asset_tag  FAN-004
+error    DUPLICATE_ASSET_TAG      16   FAN-004   asset_tag  FAN-004
+warning  PANEL_LOCATION_MISMATCH  10   MTR-002   panel_tag  PNL-MCC-01     suggestion: Plant Room A
+warning  MISSING_PANEL_REFERENCE  15   FAN-004   panel_tag  no value
+warning  UNKNOWN_PANEL_REFERENCE  17   MTR 009   panel_tag  PNL-MCC-03
+warning  PANEL_LOCATION_MISMATCH  18   —         panel_tag  PNL-PWR-03     suggestion: Loading Dock
+warning  POSSIBLE_TYPO            10   MTR-002   location   Plant Room B   suggestion: Plant Room A
 ```
 
 If you want to work file-in-hand, top to bottom, sort by row in the Excel export
@@ -72,7 +100,7 @@ in one edit.
 ## Searching
 
 The search box matches text anywhere in a finding — severity, rule, row number,
-asset tag, field, message, or suggestion — case-insensitively.
+asset tag, field, value, message, or suggestion — case-insensitively.
 
 Useful things to type:
 
@@ -117,7 +145,7 @@ and the badge changes from `12 total` to `10,000 shown`. Chapter
 4. Use the **Suggestion** column. Where it is filled in, it is a value the
    software believes is correct and you can paste directly into the cell.
 5. Export the Excel workbook to do the actual editing
-   (chapter [15](15-xlsx-report.md)) — its Issues sheet has the same six columns
+   (chapter [15](15-xlsx-report.md)) — its Issues sheet has the same findings
    plus filters, and can be sorted by row.
 
 ## What the table does not do
@@ -126,10 +154,9 @@ and the badge changes from `12 total` to `10,000 shown`. Chapter
 - **No grouping by rule or by row**, and no count per rule anywhere in the page.
   With 150 findings across three rules you cannot see that shape without
   exporting.
-- **No link from a finding to the row's data.** The table shows the tag and the
-  row number, never the offending value. To see what is actually in
-  `voltage_v` on row 21 you need your own file, or the Data sheet of the Excel
-  export.
+- **No link from a finding to the rest of its row.** The table shows the tag, the
+  row number and the value that the rule rejected. For the other cells of row 21
+  you need your own file, or the Data sheet of the Excel export.
 - **No copying a finding**, other than selecting text with the mouse.
 - **No way to hide, accept, or annotate a finding.** Every warning you have
   consciously accepted will be there again next revision, at full weight in the

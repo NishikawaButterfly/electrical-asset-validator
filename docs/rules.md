@@ -3,8 +3,8 @@
 The validator treats each CSV row or XLSX data row as one electrical asset.
 Validation is deterministic: the same file and rule version produce the same
 findings.
-Findings identify the source row, field, severity, rule, and a human-readable
-message so users can correct the source register.
+Findings identify the source row, field, rejected value, severity, rule, and a
+human-readable message so users can correct the source register.
 
 This baseline rule catalogue detects data-quality problems. It is not a
 substitute for an electrical design review, protective-device study, site

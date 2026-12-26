@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A finding shows the value that it objects to: in the page, in both reports and
+  in the API (`value`). In the Issues sheet it is the last column. It is cut to 200
+  characters, and a character that cannot be seen is written as an escape such as
+  `\x07`. The findings made before are "not recorded" (#32).
 - Each page of the PDF report has the time of the run in UTC, the version of the
   software that made the run, and "Page x of y". The version is stored with the
   run, and the Summary sheet, the API (`software_version`) and the page show it.
@@ -36,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Excel report is built when a value of the register has a control character
+  that a workbook cannot hold, which it shows as an escape. The download ended in a
+  server error (#32).
 - The PDF report of a run is the same file each time it is exported. Its metadata
   had the time of the export (#30).
 - A logical cell is read as Excel shows it, `TRUE` or `FALSE`. The comparison took

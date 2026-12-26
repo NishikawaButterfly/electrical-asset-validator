@@ -43,8 +43,8 @@ Landscape A4. Top to bottom:
    > Long values are truncated in this PDF for readability; the XLSX report
    > preserves the accepted source values.
 
-5. **The findings table** — seven columns: Severity, Rule, Row, Asset tag, Field,
-   Message, Suggestion. Every finding, in the same order as the screen
+5. **The findings table** — eight columns: Severity, Rule, Row, Asset tag, Field,
+   Value, Message, Suggestion. Every finding, in the same order as the screen
    (chapter [10](10-reading-findings.md)), one row each.
 6. **The last line** — see [below](#the-last-line-of-each-page).
 
@@ -82,6 +82,10 @@ practice this affects only registers with very long asset names or tags. The not
 under the Findings heading says so, and the Excel report
 (chapter [15](15-xlsx-report.md)) keeps the full text.
 
+The Value column is shorter: each finding keeps at most 200 characters of the
+value (chapter [10](10-reading-findings.md#the-value-column)), and a long one
+wraps within its column.
+
 ## Which scripts it shows
 
 The report shows Latin, Greek and Cyrillic text, and also Armenian and Georgian.
@@ -97,9 +101,8 @@ It does not show:
   letters or place marks by rules of their own.
 - **Emoji beyond the basic plane of Unicode**, which are most of them. A few
   older symbols, such as ⚡, are shown.
-- **Control characters and private use characters.** The Excel report cannot be
-  built when a value in it has a control character such as U+0007; remove the
-  character from the register first.
+- **Control characters and private use characters.** The Value column has an
+  escape for them, such as `\x07`, and shows that.
 
 Each character that it cannot show is printed as �, the replacement character of
 Unicode, and a note under the source line says so:
@@ -126,9 +129,9 @@ document you want to attach to a handover when the register is clean.
 
 Read this list before you rely on the PDF as evidence.
 
-- **No register data.** The findings name the row and the field; they never show
-  the offending value. `'voltage_v' must be greater than 0` does not tell the
-  reader it said `-230`. To see the values, use the Excel report's Data sheet.
+- **No register data beyond the findings.** Each finding shows the value that its
+  rule rejected, such as `-230`, and not the rest of the row. To see the register,
+  use the Excel report's Data sheet.
 - **No signature, approval, or sign-off block.**
 - **Nothing about a comparison.** Comparisons have no export at all
   (chapter [12](12-comparing-revisions.md)).

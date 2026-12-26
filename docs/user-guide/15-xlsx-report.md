@@ -50,13 +50,18 @@ counts above it are not (chapter [19](19-limits.md)).
 
 ## Sheet 2: Issues
 
-One row per finding, seven columns, in the same order as the screen:
+One row per finding, eight columns, in the same order as the screen:
 
-| severity | rule | row | asset_tag | field | message | suggestion |
-|----------|------|-----|-----------|-------|---------|------------|
-| warning | NAMING_NORMALIZATION | 8 | PDU-B-01 | status | Use the canonical lowercase status value. | active |
-| error | REQUIRED_FIELD | 9 | UPS-C-01 | status | 'status' is required. | |
-| error | DUPLICATE_ASSET_TAG | 17 | FAN-C-02 | asset_tag | Asset tag 'FAN-C-02' occurs more than once. | |
+| severity | rule | row | asset_tag | field | message | suggestion | value |
+|----------|------|-----|-----------|-------|---------|------------|-------|
+| warning | NAMING_NORMALIZATION | 8 | PDU-B-01 | status | Use the canonical lowercase status value. | active | Active |
+| error | REQUIRED_FIELD | 9 | UPS-C-01 | status | 'status' is required. | | *no value* |
+| error | DUPLICATE_ASSET_TAG | 17 | FAN-C-02 | asset_tag | Asset tag 'FAN-C-02' occurs more than once. | | FAN-C-02 |
+
+**value** is what the rule rejected, as the page shows it
+(chapter [10](10-reading-findings.md#the-value-column)). It is the last column, so
+that the others keep the letters they had. `no value` and `not recorded` are in
+grey italics, which tells them from a cell of your register with the same words.
 
 The header row is frozen and an **auto-filter is already applied to every
 column**, so the workbook opens ready to work with. This is where the export
@@ -71,7 +76,9 @@ earns its place over the screen:
 
 Messages are complete here; nothing is truncated the way the PDF truncates, and
 text in any script is kept
-(chapter [14](14-pdf-report.md#which-scripts-it-shows)).
+(chapter [14](14-pdf-report.md#which-scripts-it-shows)). The value is the
+exception: a finding keeps at most 200 characters of it. For a cell of the nine
+columns, the Data sheet has the rest.
 
 A clean validation still produces this sheet, with the header row and nothing
 under it.
@@ -87,11 +94,10 @@ per data row, in file order.
 | PDU-B-01 | Server Room PDU B | pdu | Block C Server Room | PNL-C-SVR | C02 | 230 | 8 | Active |
 
 This sheet is what makes the finding list actionable. Put it beside the Issues
-sheet and the row numbers line up with your source file, so
-`'voltage_v' must be greater than 0` on row 21 can be checked against the `-230`
-that caused it.
+sheet to see the whole row that a finding is about. Row 1 is the heading here
+too, so the row numbers agree while your file has no blank rows.
 
-Three things about it are worth knowing:
+Four things about it are worth knowing:
 
 - **It shows the data after mapping.** The `asset_tag` column above came from a
   source column headed `Tag`. This is the clearest way to confirm a mapping did
@@ -99,6 +105,9 @@ Three things about it are worth knowing:
 - **It shows values as accepted, not as typed.** `8.0` in the source arrives as
   `8`; surrounding whitespace is gone. `Active` is still `Active`, because case
   is not normalized — only reported.
+- **A control character that a workbook cannot hold is written as an escape,** such
+  as `\x07`. A tab or a line break stays as it is. The same goes for the other
+  sheets, except the value of a finding, which has an escape for these two as well.
 - **Extra columns are dropped.** A register with a `commissioning_date` column
   will not have it here. **This sheet is not a corrected copy of your register**;
   it is a record of what was validated. Make your corrections in the original
@@ -109,7 +118,9 @@ Three things about it are worth knowing:
 A value that starts with `=`, `+`, `-`, or `@` — the characters a spreadsheet
 treats as the start of a formula — is written as literal text and marked so Excel
 displays it exactly as it was, rather than trying to evaluate it. A register
-containing `=cmd|calc` as an asset name exports that string intact and inert.
+containing `=cmd|calc` as an asset name exports that string intact and inert. The
+same goes for the value of a finding, such as `-230`, which is text in the Issues
+sheet.
 
 You do not have to do anything about this. It is worth knowing because it means
 opening a report from an untrusted register is safe, and because it explains why

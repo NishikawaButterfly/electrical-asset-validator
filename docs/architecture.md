@@ -124,6 +124,17 @@ explicitly.
 Rules run only in the backend so browser behavior cannot diverge from API
 results or generated reports. Rule identifiers are stable integration points.
 
+### The rejected value is stored with its finding
+
+A finding stores the value that its rule rejected, made ready to show by
+`services/finding_value.py`, so the API, the page and both reports show the same
+text. The record of the row is not enough: it has `10000000` where the register
+says `1e7`. The value is cut to 200 characters, because 10,000 findings may each
+be about a cell of 32,767. A character that Python's `str.isprintable` rejects is
+written as its escape in a Python string, such as `\x07`. A workbook cannot hold
+most control characters, so the XLSX report writes those that openpyxl refuses in
+the same way in each of its cells.
+
 ### One embedded font in the PDF report
 
 The PDF report embeds DejaVu Sans, which has the letters of Latin, Greek and
