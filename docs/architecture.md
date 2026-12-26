@@ -127,8 +127,8 @@ results or generated reports. Rule identifiers are stable integration points.
 ### Synchronous MVP
 
 Uploads are processed within the request lifecycle, with synchronous endpoints
-run by FastAPI in worker threads so pandas, report building, and SQLAlchemy do
-not block the event loop. A pre-parse ASGI byte counter bounds multipart
+run by FastAPI in worker threads so reading a file, report building, and
+SQLAlchemy do not block the event loop. A pre-parse ASGI byte counter bounds multipart
 spooling, including chunked uploads. The default 10 MiB per-file limit is
 reinforced by row, column, source-row-extent, cell-length, expanded-XLSX,
 archive-entry, and compression-ratio limits. Returned validation finding

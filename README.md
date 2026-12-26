@@ -287,8 +287,8 @@ pull request, every push to `main` and every Monday.
 
 Dependabot proposes these updates every week, along with those for the
 frontend, the workflow actions and the base images (`.github/dependabot.yml`):
-minor and patch releases in groups, and numpy, openpyxl, pandas and
-sqlalchemy one release at a time. A major release comes in a pull request of
+minor and patch releases in groups, and openpyxl and sqlalchemy one release
+at a time. A major release comes in a pull request of
 its own on a run when its group has no open pull request; while the group's
 pull request is open, Dependabot holds the majors of every package the group
 covers, and once a package has a new major, its minor and patch releases stop
