@@ -26,9 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   advisories (#39).
 - The package metadata declares the license as the SPDX expression `MIT`
   (PEP 639). Building from source needs setuptools 77 or later (#41).
+- The database records the revision of its tables, and the backend does not start
+  with one that a later version has changed. Make a backup before you update: it
+  is the way back, and the README has the commands (#79).
 
 ### Fixed
 
+- A start brings the tables of an older database up to date and keeps its runs.
+  With a database of 0.1.0, uploads and the history ended in a server
+  error (#79).
 - A formula cell is read as the result that the workbook stores for it. It was
   read as the text of the formula (#27).
 - A formula with an empty result is a blank cell. The upload was refused (#74).

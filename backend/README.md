@@ -130,10 +130,11 @@ isolation between browser sessions, not authentication: anyone who has
 the cookie value has the session. API clients that want to read a run
 back later must keep a cookie jar, for example
 `curl --cookie-jar cookies.txt` on the create and
-`curl --cookie cookies.txt` on the fetch. Upgrading an existing
-deployment needs the `session_token` column added to `validation_runs`
-and `comparison_runs`, or a recreated database; there is no migration
-tooling in this repository.
+`curl --cookie cookies.txt` on the fetch. The runs of 0.1.0 have no
+session. The update at start keeps them with the owner
+`none:made-by-0.1.0`, which no cookie or token stands for, so no history
+lists them. A database to which `session_token` was added by hand counts
+as one of 0.2.0: the update does not add an index that it lacks.
 
 When `EAV_DEMO_RETENTION_MINUTES` is set above zero, runs older than the
 window are deleted together with their findings and diffs. The sweep is

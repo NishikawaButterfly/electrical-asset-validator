@@ -8,11 +8,11 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import models as _models  # noqa: F401
 from .api import router
 from .config import Settings, get_settings
-from .database import Base, build_engine, build_session_factory
+from .database import build_engine, build_session_factory
 from .middleware import RequestBodyLimitMiddleware
+from .migrations import bring_up_to_date
 from .retention import enforce_retention
 
 
@@ -23,9 +23,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-        Base.metadata.create_all(engine)
-        yield
-        engine.dispose()
+        try:
+            bring_up_to_date(engine)
+            yield
+        finally:
+            engine.dispose()
 
     docs_url = "/docs" if runtime_settings.docs_enabled else None
     redoc_url = "/redoc" if runtime_settings.docs_enabled else None

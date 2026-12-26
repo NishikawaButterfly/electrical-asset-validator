@@ -54,3 +54,4 @@ backend/tests
 **/postgres-data
 **/uploads
 **/exports
+**/backup.sql

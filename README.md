@@ -166,6 +166,39 @@ or persistent deployment. Stop the stack with `docker compose down`; add
 `--volumes` only when you intentionally want to delete the local PostgreSQL
 data.
 
+## Updating
+
+Make a backup before you update. With the stack running, and with your own
+names if you changed them in `.env`:
+
+```bash
+docker compose exec -T postgres pg_dump --username asset_validator asset_validator > backup.sql
+```
+
+Check that the file is not empty. With SQLite, stop the application and copy
+the database file.
+
+Then get the new version and start it, with `docker compose up --build` for
+Docker Compose. At start the backend brings the tables of an older database
+up to date, one made by 0.1.0 or 0.2.0 included, and keeps the runs in it.
+The update is one transaction: if it fails, the database stays as it was and
+the backend does not start. Version 0.1.0 did not store which session made a
+run, so its runs stay in the database but no history shows them.
+
+The backend does not start with a database that a later version has changed;
+0.1.0 and 0.2.0 do not check this. Nothing takes an update back: the way back
+is the backup, which does not hold the runs made after it. Get the earlier
+version, delete the database and restore the backup:
+
+```bash
+docker compose down --volumes
+docker compose up --detach --wait postgres
+docker compose exec -T postgres psql --username asset_validator asset_validator < backup.sql
+docker compose up --build
+```
+
+With SQLite, put the copy back in place of the database file.
+
 ## Local development
 
 ### Backend
@@ -200,6 +233,14 @@ cd backend
 uv sync --locked --extra dev
 uv run pytest
 ```
+
+The tables are made by the revisions in
+`backend/src/electrical_asset_validator/migrations/versions`, which
+[Alembic](https://alembic.sqlalchemy.org/) applies in order. To change a
+table, change `models.py` and add a revision after the last one; do not edit
+one that has been released. SQLite cannot make some changes in place and
+needs Alembic's batch mode for them, as in revision 0002. The tests fail
+while the revisions and the models describe different columns or indexes.
 
 ### Frontend
 
@@ -520,8 +561,9 @@ browser bundle.
 - Renamed asset tags are not inferred.
 - The baseline rules check data quality, not electrical-code compliance or
   engineering correctness.
-- Production TLS, secret management, backups, monitoring, and database
-  migration procedures are the deployment's responsibility, not the app's.
+- Production TLS, secret management, backups, and monitoring are the
+  deployment's responsibility, not the app's. A start updates the tables of
+  an older database and makes no backup first; see [Updating](#updating).
 
 ## Roadmap
 
