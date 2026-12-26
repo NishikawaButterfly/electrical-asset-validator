@@ -9,10 +9,11 @@ from electrical_asset_validator.services import comparison as comparison_service
 from electrical_asset_validator.services.comparison import compare_datasets
 from electrical_asset_validator.services.ingest import (
     CANONICAL_COLUMNS,
+    Dataset,
     DatasetError,
     parse_dataset,
 )
-from tests.conftest import csv_bytes
+from tests.conftest import csv_bytes, xlsx_bytes
 
 
 def _row(tag: str, name: str, power: int) -> dict[str, object]:
@@ -62,6 +63,49 @@ def test_compare_by_asset_tag_reports_all_change_types() -> None:
             "changes": [{"field": "power_kw", "before": 20, "after": 25}],
         }
     ]
+
+
+def _workbook_with(field: str, value: object) -> Dataset:
+    row = {**_row("MTR-001", "Motor 1", 10), field: value}
+    return parse_dataset(
+        "assets.xlsx", xlsx_bytes([[row[column] for column in CANONICAL_COLUMNS]])
+    )
+
+
+@pytest.mark.parametrize("field", ["voltage_v", "power_kw"])
+@pytest.mark.parametrize(("number", "logical", "shown"), [(1, True, "TRUE"), (0, False, "FALSE")])
+def test_a_number_that_becomes_a_logical_value_is_a_change(
+    field: str, number: int, logical: bool, shown: str
+) -> None:
+    """To Python, 1 equals True and 0 equals False."""
+    before, after = _workbook_with(field, number), _workbook_with(field, logical)
+
+    there = compare_datasets(before, after).changed
+    back = compare_datasets(after, before).changed
+
+    assert there == [
+        {"asset_tag": "MTR-001", "changes": [{"field": field, "before": number, "after": shown}]}
+    ]
+    assert back == [
+        {"asset_tag": "MTR-001", "changes": [{"field": field, "before": shown, "after": number}]}
+    ]
+
+
+def test_a_workbook_and_its_csv_export_are_the_same_register() -> None:
+    """Excel writes a logical value to a CSV file as it shows it."""
+    row = _row("MTR-001", "Motor 1", 10)
+    workbook = {**row, "location": False, "voltage_v": 400.0, "power_kw": True}
+    export = {**row, "location": "FALSE", "voltage_v": "400", "power_kw": "TRUE"}
+
+    outcome = compare_datasets(
+        parse_dataset(
+            "assets.xlsx", xlsx_bytes([[workbook[column] for column in CANONICAL_COLUMNS]])
+        ),
+        parse_dataset("assets.csv", csv_bytes([export])),
+    )
+
+    assert outcome.changed == []
+    assert outcome.unchanged == 1
 
 
 def test_comparison_rejects_ambiguous_tags() -> None:
