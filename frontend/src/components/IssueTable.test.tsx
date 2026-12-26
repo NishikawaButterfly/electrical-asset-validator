@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ValidationIssue } from "../types/api";
 import { IssueTable } from "./IssueTable";
+import "../styles.css";
 
 const issues: ValidationIssue[] = [
   {
@@ -12,6 +13,7 @@ const issues: ValidationIssue[] = [
     row: 7,
     asset_tag: null,
     field: "asset_tag",
+    value: null,
     message: "Asset tag is missing.",
     suggestion: "Provide a unique asset tag.",
   },
@@ -22,12 +24,70 @@ const issues: ValidationIssue[] = [
     row: 12,
     asset_tag: "PDU-A-01",
     field: "circuit",
+    value: "C-07",
     message: "Circuit name is duplicated.",
     suggestion: "Confirm the circuit assignment.",
   },
 ];
 
+function showValue(rule: string, value: string | null) {
+  const issue = { ...issues[1], rule, value };
+  render(<IssueTable issueCount={1} issues={[issue]} issuesTruncated={false} />);
+  const column = screen
+    .getAllByRole("columnheader")
+    .findIndex((header) => header.textContent === "Value");
+  return screen.getAllByRole("cell")[column];
+}
+
 describe("IssueTable", () => {
+  it("shows the value that a finding objects to, with its spaces", () => {
+    const cell = showValue("INVALID_NUMBER", "400   V");
+
+    expect(cell.textContent).toBe("400   V");
+    expect(getComputedStyle(cell.firstElementChild!).whiteSpace).toBe(
+      "pre-wrap",
+    );
+  });
+
+  it.each([
+    ["REQUIRED_FIELD", "no value"],
+    ["FINDING_LIMIT_REACHED", "no value"],
+    // A finding of a run made before the value was stored.
+    ["INVALID_NUMBER", "not recorded"],
+  ])("says what the absence of a value means for %s", (rule, text) => {
+    const cell = showValue(rule, null);
+
+    expect(cell.textContent).toBe(text);
+    // A cell of the register can hold the same words.
+    expect(cell.querySelector("em")).not.toBeNull();
+  });
+
+  it("does not mark a value that reads like its absence", () => {
+    const cell = showValue("INVALID_NUMBER", "not recorded");
+
+    expect(cell.textContent).toBe("not recorded");
+    expect(cell.querySelector("em")).toBeNull();
+  });
+
+  it("finds a finding by its value", async () => {
+    const user = userEvent.setup();
+    const found = { ...issues[1], id: 3, rule: "INVALID_NUMBER", value: "400 V" };
+    render(
+      <IssueTable
+        issueCount={3}
+        issues={[...issues, found]}
+        issuesTruncated={false}
+      />,
+    );
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search validation issues" }),
+      "400 v",
+    );
+    expect(screen.getByText("INVALID_NUMBER")).toBeInTheDocument();
+    expect(screen.queryByText("duplicate_circuit")).not.toBeInTheDocument();
+  });
+
   it("filters findings by severity and search text", async () => {
     const user = userEvent.setup();
     render(

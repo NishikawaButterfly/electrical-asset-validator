@@ -43,6 +43,9 @@ at 65.
 The cell limit is the maximum a spreadsheet cell can hold anyway, so hitting it
 means something has gone wrong — usually a whole table pasted into one cell.
 
+A finding shows at most 200 characters of the value that it objects to
+(chapter [10](10-reading-findings.md#the-value-column)).
+
 ## Findings per validation
 
 A validation returns at most **10,000 finding details**. The counts and the score

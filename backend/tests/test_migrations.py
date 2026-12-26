@@ -161,6 +161,24 @@ async def test_the_version_that_made_an_earlier_run_is_not_recorded(
     assert summary["Software version"] == "not recorded"
 
 
+async def test_the_value_of_an_earlier_finding_is_not_recorded(tmp_path: Path) -> None:
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.2.0")
+    async with started(path) as client:
+        client.cookies.set("eav_session", OWNER)
+        [earlier] = (await client.get("/api/v1/validations")).json()
+        detail = (await client.get(f"/api/v1/validations/{earlier['id']}")).json()
+        pdf = await client.get(detail["download_urls"]["pdf"])
+        xlsx = await client.get(detail["download_urls"]["excel"])
+
+    assert [(issue["rule"], issue["value"]) for issue in detail["issues"]] == [
+        ("UNKNOWN_PANEL_REFERENCE", None)
+    ]
+    assert "not recorded" in read_pdf(pdf.content).blocks
+    sheet = load_workbook(BytesIO(xlsx.content))["Issues"]
+    assert [row[-1] for row in sheet.values] == ["value", "not recorded"]
+
+
 async def test_no_request_can_present_the_owner_of_the_runs_of_0_1_0(tmp_path: Path) -> None:
     """0.1.0 stored no owner, so its runs get one that no cookie or token stands for."""
     path = tmp_path / "earlier.db"

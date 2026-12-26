@@ -11,6 +11,7 @@ export interface ValidationIssue {
   row: number | null;
   asset_tag: string | null;
   field: string | null;
+  value: string | null;
   message: string;
   suggestion: string | null;
 }

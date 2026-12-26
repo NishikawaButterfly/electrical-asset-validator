@@ -7,7 +7,7 @@ from difflib import get_close_matches
 from math import isfinite
 from typing import Any, Literal
 
-from .ingest import CANONICAL_COLUMNS, Dataset
+from .ingest import CANONICAL_COLUMNS, Dataset, normalize_header
 from .spelling import SpellingCheck, index_repeated_values, wording
 
 Severity = Literal["error", "warning", "info"]
@@ -52,6 +52,9 @@ class Finding:
     field: str | None
     message: str
     suggestion: str | None = None
+    # The value that the rule rejected, as the register has it, or the one that
+    # ties the rows of a finding about several.
+    value: str | None = None
 
 
 class FindingCollector(list[Finding]):
@@ -191,6 +194,7 @@ def _add_required_findings(
                     suggestion=field,
                 )
             )
+    headers = {normalize_header(header): header.strip() for header in dataset.source_columns}
     for field in dataset.unexpected_columns:
         findings.append(
             Finding(
@@ -201,6 +205,7 @@ def _add_required_findings(
                 field=field,
                 message=f"Column '{field}' is not part of the canonical schema.",
                 suggestion=None,
+                value=headers[field],
             )
         )
 
@@ -252,6 +257,7 @@ def _add_naming_findings(
                         field=field,
                         message=f"Use a consistent spelling for '{field}'.",
                         suggestion=preferred,
+                        value=str(raw_value),
                     )
                 )
                 continue
@@ -270,6 +276,7 @@ def _add_naming_findings(
                         field=field,
                         message=f"'{compact}' may be a typo or naming variant.",
                         suggestion=canonical_labels[closest],
+                        value=str(raw_value),
                     )
                 )
 
@@ -308,6 +315,7 @@ def _add_asset_tag_findings(
                 message=(
                     f"Asset tags may contain no more than {MAX_ASSET_TAG_CHARACTERS} characters."
                 ),
+                value=asset_tag,
             )
         )
     if not ASSET_TAG_PATTERN.fullmatch(asset_tag):
@@ -324,6 +332,7 @@ def _add_asset_tag_findings(
                     "uppercase letters, numbers, and hyphens."
                 ),
                 suggestion=suggestion,
+                value=asset_tag,
             )
         )
 
@@ -332,6 +341,7 @@ def _add_electrical_findings(
     row_number: int,
     record: dict[str, Any],
     asset_tag: str | None,
+    rating_texts: dict[str, dict[int, str]],
     findings: FindingCollector,
 ) -> None:
     for field, minimum, inclusive in (
@@ -341,6 +351,7 @@ def _add_electrical_findings(
         value = record.get(field)
         if is_blank(value):
             continue
+        text = rating_texts.get(field, {}).get(row_number, str(value))
         parsed = parse_number(value)
         if parsed is None:
             findings.append(
@@ -351,6 +362,7 @@ def _add_electrical_findings(
                     asset_tag=asset_tag,
                     field=field,
                     message=f"'{field}' must be a finite number.",
+                    value=text,
                 )
             )
             continue
@@ -368,6 +380,7 @@ def _add_electrical_findings(
                         f"'{field}' must be {boundary} and no greater than "
                         f"{MAX_ELECTRICAL_VALUE:,}."
                     ),
+                    value=text,
                 )
             )
 
@@ -393,6 +406,7 @@ def _add_status_findings(
                 field="status",
                 message=("Status must be one of: " + ", ".join(ALLOWED_STATUSES) + "."),
                 suggestion=matches[0] if matches else None,
+                value=str(status),
             )
         )
     elif str(status) != normalized_status:
@@ -405,6 +419,7 @@ def _add_status_findings(
                 field="status",
                 message="Use the canonical lowercase status value.",
                 suggestion=normalized_status,
+                value=str(status),
             )
         )
 
@@ -427,6 +442,7 @@ def _add_whitespace_finding(
             field=field,
             message=f"Remove repeated whitespace from '{field}'.",
             suggestion=compact_spaces(value),
+            value=str(value),
         )
     )
 
@@ -460,7 +476,7 @@ def _add_row_findings(
             records_by_tag.setdefault(normalized_tag, record)
             _add_asset_tag_findings(row_number, asset_tag, findings)
 
-        _add_electrical_findings(row_number, record, asset_tag, findings)
+        _add_electrical_findings(row_number, record, asset_tag, dataset.rating_texts, findings)
         _add_status_findings(row_number, record, asset_tag, findings)
         _add_whitespace_finding(row_number, record, "asset_name", findings)
 
@@ -486,6 +502,7 @@ def _add_duplicate_tag_findings(
                     field="asset_tag",
                     message=f"Asset tag '{normalized_tag}' occurs more than once.",
                     suggestion=None,
+                    value=normalized_tag,
                 )
             )
 
@@ -511,6 +528,7 @@ def _add_panel_findings(
                 field="panel_tag",
                 message="Panel references must use the canonical asset-tag format.",
                 suggestion=suggestion,
+                value=str(panel_tag),
             )
         )
     target = records_by_tag.get(normalized_panel)
@@ -523,6 +541,7 @@ def _add_panel_findings(
                 asset_tag=asset_tag,
                 field="panel_tag",
                 message=f"Panel '{normalized_panel}' is not present in this register.",
+                value=str(panel_tag),
             )
         )
         return normalized_panel
@@ -536,6 +555,7 @@ def _add_panel_findings(
                 asset_tag=asset_tag,
                 field="panel_tag",
                 message=(f"Referenced asset '{normalized_panel}' is not classified as a panel."),
+                value=normalized_panel,
             )
         )
     source_location = record.get("location")
@@ -555,6 +575,7 @@ def _add_panel_findings(
                 field="panel_tag",
                 message=(f"Asset location differs from panel '{normalized_panel}' location."),
                 suggestion=str(target_location),
+                value=normalized_panel,
             )
         )
     return normalized_panel
@@ -622,6 +643,7 @@ def _add_reference_findings(
                             "hyphens, slashes, and periods."
                         ),
                         suggestion=suggestion,
+                        value=str(circuit_ref),
                     )
                 )
             if normalized_panel is not None and not decommissioned:
@@ -650,6 +672,7 @@ def _add_duplicate_circuit_findings(
                         f"Circuit '{circuit_ref}' on panel '{panel_tag}' is assigned "
                         "to multiple active assets."
                     ),
+                    value=circuit_ref,
                 )
             )
 

@@ -95,22 +95,23 @@ Sixteen rows carry no error. These are the ten findings, exactly as the API
 returned them. Row numbers refer to source file rows, counting the header as
 row 1.
 
-| Severity | Rule | Row | Asset tag | Field | Message |
-| --- | --- | --- | --- | --- | --- |
-| warning | `NAMING_NORMALIZATION` | 8 | PDU-B-01 | status | Use the canonical lowercase status value. |
-| error | `REQUIRED_FIELD` | 9 | UPS-C-01 | status | 'status' is required. |
-| error | `REQUIRED_FIELD` | 14 | PMP-C-03 | power_kw | 'power_kw' is required. |
-| error | `VALUE_OUT_OF_RANGE` | 21 | LGT-C-202 | voltage_v | 'voltage_v' must be greater than 0 and no greater than 1,000,000. |
-| error | `INVALID_STATUS` | 22 | HTR-C-01 | status | Status must be one of: active, standby, maintenance, decommissioned. |
-| error | `DUPLICATE_ASSET_TAG` | 17 | FAN-C-02 | asset_tag | Asset tag 'FAN-C-02' occurs more than once. |
-| error | `DUPLICATE_ASSET_TAG` | 18 | FAN-C-02 | asset_tag | Asset tag 'FAN-C-02' occurs more than once. |
-| warning | `UNKNOWN_PANEL_REFERENCE` | 15 | CHL-C-01 | panel_tag | Panel 'PNL-C-ROOF' is not present in this register. |
-| warning | `MISSING_PANEL_REFERENCE` | 23 | EF-C-01 | panel_tag | A non-panel asset should reference its supplying panel. |
-| warning | `MISSING_CIRCUIT_REFERENCE` | 23 | EF-C-01 | circuit_ref | A non-panel asset should reference its supplying circuit. |
+| Severity | Rule | Row | Asset tag | Field | Value | Message |
+| --- | --- | --- | --- | --- | --- | --- |
+| warning | `NAMING_NORMALIZATION` | 8 | PDU-B-01 | status | `Active` | Use the canonical lowercase status value. |
+| error | `REQUIRED_FIELD` | 9 | UPS-C-01 | status | no value | 'status' is required. |
+| error | `REQUIRED_FIELD` | 14 | PMP-C-03 | power_kw | no value | 'power_kw' is required. |
+| error | `VALUE_OUT_OF_RANGE` | 21 | LGT-C-202 | voltage_v | `-230` | 'voltage_v' must be greater than 0 and no greater than 1,000,000. |
+| error | `INVALID_STATUS` | 22 | HTR-C-01 | status | `in service` | Status must be one of: active, standby, maintenance, decommissioned. |
+| error | `DUPLICATE_ASSET_TAG` | 17 | FAN-C-02 | asset_tag | `FAN-C-02` | Asset tag 'FAN-C-02' occurs more than once. |
+| error | `DUPLICATE_ASSET_TAG` | 18 | FAN-C-02 | asset_tag | `FAN-C-02` | Asset tag 'FAN-C-02' occurs more than once. |
+| warning | `UNKNOWN_PANEL_REFERENCE` | 15 | CHL-C-01 | panel_tag | `PNL-C-ROOF` | Panel 'PNL-C-ROOF' is not present in this register. |
+| warning | `MISSING_PANEL_REFERENCE` | 23 | EF-C-01 | panel_tag | no value | A non-panel asset should reference its supplying panel. |
+| warning | `MISSING_CIRCUIT_REFERENCE` | 23 | EF-C-01 | circuit_ref | no value | A non-panel asset should reference its supplying circuit. |
 
-The first finding also carries a suggestion, `active`, because the value
-`Active` is valid apart from its capitalization. The rule definitions behind
-each identifier are catalogued in [`rules.md`](rules.md).
+In the API, `value` is `null` where the table says "no value": those findings are
+about an empty cell. The first finding also carries a suggestion, `active`,
+because the value `Active` is valid apart from its capitalization. The rule
+definitions behind each identifier are catalogued in [`rules.md`](rules.md).
 
 ## Step 3: correct the register
 
@@ -214,7 +215,7 @@ curl --fail-with-body -o register-as-received-report.xlsx \
 
 It has three sheets. `Summary` repeats the metrics above, with the time of the
 run and the version of the software that made it. `Issues` lists the ten
-findings with their rows and suggestions, and `Data` holds the parsed register
-under canonical headers. A PDF variant is available from the same
+findings with their rows, values and suggestions, and `Data` holds the parsed
+register under canonical headers. A PDF variant is available from the same
 response. Validation ids are generated per upload, so your `<id>` and
 timestamps will differ; the findings will not.

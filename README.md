@@ -38,7 +38,8 @@ verification.
 
 - Upload CSV or XLSX files. Both go through the same documented nine-column
   contract: required fields, duplicate tags, formats, and numeric ranges.
-- Errors and warnings come with the row and field they refer to.
+- Errors and warnings come with the row and field they refer to, and with the
+  value that the rule rejected.
 - Compare two revisions to get added, removed, and modified assets, plus
   field-level change details keyed by `asset_tag`.
 - Past validations stay retrievable through a versioned API.

@@ -4,7 +4,7 @@ import csv
 import json
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO, StringIO
 from math import isfinite
 from pathlib import Path
@@ -62,6 +62,9 @@ class Dataset:
     source_columns: list[str]
     present_columns: set[str]
     unexpected_columns: list[str]
+    # For each rating column, the texts by row that say a number in another way
+    # than its record does, such as 1e7 for 10000000.
+    rating_texts: dict[str, dict[int, str]] = field(default_factory=dict)
 
 
 def normalize_header(value: object) -> str:
@@ -354,6 +357,22 @@ def _read_xlsx(content: bytes) -> tuple[list[Any], list[list[Any]], list[int]]:
     return header_values, rows, row_numbers
 
 
+def _rating_texts(
+    columns: list[str],
+    rows: list[list[Any]],
+    row_numbers: list[int],
+    records: list[dict[str, Any]],
+    column: str,
+) -> dict[int, str]:
+    position = columns.index(column)
+    texts: dict[int, str] = {}
+    for row_number, row, record in zip(row_numbers, rows, records, strict=True):
+        text = clean_scalar(row[position])
+        if isinstance(text, str) and text != str(record[column]):
+            texts[row_number] = text
+    return texts
+
+
 def _build_dataset(
     raw_headers: list[Any],
     rows: list[list[Any]],
@@ -416,6 +435,10 @@ def _build_dataset(
         source_columns=source_columns,
         present_columns=present_columns,
         unexpected_columns=unexpected_columns,
+        rating_texts={
+            column: _rating_texts(normalized_columns, rows, row_numbers, records, column)
+            for column in NUMERIC_COLUMNS & present_columns
+        },
     )
 
 

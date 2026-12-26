@@ -8,8 +8,10 @@ where a rule produces more than one wording, all of them are here.
 
 A finding always carries the **rule name**, a **severity**, the **row** in your
 file (empty for findings about the file as a whole), the **asset tag** on that
-row (empty when the tag itself is missing), the **field**, the **message**, and
-sometimes a **suggestion** — a corrected value you can paste back.
+row (empty when the tag itself is missing), the **field**, the **value** that the
+rule rejected, the **message**, and sometimes a **suggestion** — a corrected value
+you can paste back. Chapter [10](10-reading-findings.md#the-value-column) says
+how the value is shown. The examples below leave it out.
 
 | # | Rule | Severity | About |
 |---|------|----------|-------|
