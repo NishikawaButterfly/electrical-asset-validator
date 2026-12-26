@@ -118,7 +118,7 @@ def read_pdf(content: bytes) -> PdfText:
             elif new_line:
                 text += " "
             elif end:
-                blocks.append(" ".join(text.split()))
+                blocks.append(text.strip())
                 text = ""
             else:
                 assert font is not None
