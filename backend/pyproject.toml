@@ -67,6 +67,10 @@ where = ["src"]
 # working tree may have under src.
 include = ["electrical_asset_validator", "electrical_asset_validator.*"]
 
+[tool.setuptools.package-data]
+# The fonts of the PDF report, with their license and where they come from.
+electrical_asset_validator = ["fonts/*"]
+
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
 testpaths = ["tests"]

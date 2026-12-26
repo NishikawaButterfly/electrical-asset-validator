@@ -42,7 +42,8 @@ verification.
 - Compare two revisions to get added, removed, and modified assets, plus
   field-level change details keyed by `asset_tag`.
 - Past validations stay retrievable through a versioned API.
-- Reports download as PDF or XLSX.
+- Reports download as PDF or XLSX. The PDF shows Latin, Greek and Cyrillic text,
+  and says so when a register has text that it cannot show.
 
 The frontend is a responsive React app. The backend is a FastAPI service with
 an OpenAPI schema. Docker Compose runs the whole stack with PostgreSQL and
@@ -577,4 +578,5 @@ come after that. No promises on timing.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). The fonts of the PDF report, DejaVu
+Sans, have [their own license](backend/src/electrical_asset_validator/fonts/LICENSE).

@@ -132,6 +132,16 @@ jobs:
             echo "${image}: $(wc -l < "${RUNNER_TEMP}/installed.txt") packages, the locked set and the project"
           done
 
+      - name: Check that each image holds the fonts of the PDF report
+        # They are in the project's wheel only because pyproject.toml asks
+        # for them. The list is the repository's, not the image's own.
+        run: |
+          for image in electrical-asset-validator-backend electrical-asset-validator-demo; do
+            docker run --rm --interactive --entrypoint sh "${image}" -c \
+              'cd "$(python -c "import electrical_asset_validator as p; print(p.__path__[0])")/fonts" && test -s LICENSE && sha256sum --check --strict -' \
+              < backend/src/electrical_asset_validator/fonts/SHA256SUMS
+          done
+
       - name: Smoke-test the single-container image
         run: |
           docker run --detach --name demo --publish 127.0.0.1:8001:8000 \

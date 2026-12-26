@@ -239,6 +239,15 @@ STEPS = {
         ' the locked set and the project"',
         "done",
     ],
+    "Check that each image holds the fonts of the PDF report": [
+        "run: |",
+        "for image in electrical-asset-validator-backend electrical-asset-validator-demo; do",
+        'docker run --rm --interactive --entrypoint sh "${image}" -c'
+        ' \'cd "$(python -c "import electrical_asset_validator as p; print(p.__path__[0])")/fonts"'
+        " && test -s LICENSE && sha256sum --check --strict -'"
+        " < backend/src/electrical_asset_validator/fonts/SHA256SUMS",
+        "done",
+    ],
     "Check that uv.lock matches pyproject.toml": ["run: uv lock --check"],
     "Check that uv.lock is what uv resolves": ["run: uv lock --check --refresh --no-build"],
     "Install backend": [
@@ -469,7 +478,8 @@ def test_the_wheel_holds_the_project_and_nothing_else() -> None:
     assert pyproject["build-system"]["build-backend"] == "setuptools.build_meta"
     package = "electrical_asset_validator"
     assert pyproject["tool"]["setuptools"] == {
-        "packages": {"find": {"where": ["src"], "include": [package, f"{package}.*"]}}
+        "packages": {"find": {"where": ["src"], "include": [package, f"{package}.*"]}},
+        "package-data": {package: ["fonts/*"]},
     }
 
 
