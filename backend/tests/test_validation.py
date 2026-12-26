@@ -372,3 +372,75 @@ def test_the_result_says_that_a_long_value_was_not_checked_for_typos() -> None:
         )
     ]
     assert outcome.quality_score == 100
+
+
+def loops(suppliers: dict[str, str]) -> list[Finding]:
+    """Return the findings about loops in a register of boards and what each names as its panel."""
+    rows = [
+        {
+            "asset_tag": tag,
+            "asset_name": "Board",
+            "asset_type": "panel",
+            "location": "Plant 1",
+            "panel_tag": supplier,
+            "circuit_ref": "",
+            "voltage_v": 400,
+            "power_kw": 0,
+            "status": "active",
+        }
+        for tag, supplier in suppliers.items()
+    ]
+    outcome = validate_dataset(parse_dataset("boards.csv", csv_bytes(rows)))
+    return [finding for finding in outcome.findings if finding.rule == "SUPPLY_LOOP"]
+
+
+def test_a_board_that_names_itself_is_an_error() -> None:
+    assert loops({"DB-1": "DB-1", "DB-2": "DB-1"}) == [
+        Finding(
+            severity="error",
+            rule="SUPPLY_LOOP",
+            row=2,
+            asset_tag="DB-1",
+            field="panel_tag",
+            message="The asset names itself as its panel.",
+            value="DB-1",
+        )
+    ]
+
+
+def test_a_loop_is_one_warning_with_its_path_from_the_first_row_on() -> None:
+    # DB-9 hangs from the loop and is not a part of it.
+    boards = {"DB-9": "DB-2", "DB-1": "db 3", "DB-2": "DB-1", "DB-3": "DB-2"}
+    assert loops(boards) == [
+        Finding(
+            severity="warning",
+            rule="SUPPLY_LOOP",
+            row=3,
+            asset_tag="DB-1",
+            field="panel_tag",
+            message=(
+                "The supply goes round in a loop, each asset fed from the next: "
+                "DB-1 (row 3) → DB-3 (row 5) → DB-2 (row 4) → DB-1."
+            ),
+            value="db 3",
+        )
+    ]
+
+
+def test_each_loop_has_its_finding_and_a_tree_has_none() -> None:
+    two = {"DB-1": "DB-2", "DB-2": "DB-1", "DB-3": "DB-4", "DB-4": "DB-3", "DB-5": "DB-5"}
+    assert [(finding.row, finding.severity) for finding in loops(two)] == [
+        (2, "warning"),
+        (4, "warning"),
+        (6, "error"),
+    ]
+    assert (
+        loops({"DB-1": "", "DB-2": "DB-1", "DB-3": "DB-2", "DB-4": "DB-1", "DB-5": "XX-1"}) == []
+    )
+
+
+def test_a_loop_through_a_whole_register_is_named_in_part() -> None:
+    size = 1_010
+    boards = {f"DB-{number}": f"DB-{(number + 1) % size}" for number in range(size)}
+    (finding,) = loops(boards)
+    assert finding.message.endswith("DB-8 (row 10) → DB-9 (row 11) → 1,000 more → DB-0.")

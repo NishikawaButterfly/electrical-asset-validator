@@ -19,7 +19,7 @@ paperwork, not in the tool.
 
 ## Errors
 
-Eight rules can produce an error. They fall into three groups.
+Nine rules can produce an error. They fall into three groups.
 
 **The file's shape is wrong.** `MISSING_COLUMN` — a canonical column is absent.
 This one is different from every other finding: it sets the score to zero, marks
@@ -34,9 +34,9 @@ register with a duplicate tag cannot be compared at all — the comparison refus
 it outright (chapter [12](12-comparing-revisions.md)).
 
 **A value cannot be what it claims.** `REQUIRED_FIELD` on the other six
-mandatory fields, `INVALID_NUMBER`, `VALUE_OUT_OF_RANGE`, and `INVALID_STATUS`.
-A blank rated power, a voltage of `-230`, a `power_kw` of `not-a-number`, a
-status of `commissioning`.
+mandatory fields, `INVALID_NUMBER`, `VALUE_OUT_OF_RANGE`, `INVALID_STATUS`, and
+`SUPPLY_LOOP` on an asset that names itself as its panel. A blank rated power, a
+voltage of `-230`, a `power_kw` of `not-a-number`, a status of `commissioning`.
 
 **Errors are the acceptance gate.** "Zero errors" is a defensible thing to
 require before a register is accepted, because every error is either a fact
@@ -45,7 +45,7 @@ is not a good gate; chapter [7](07-quality-score.md) explains why.
 
 ## Warnings
 
-Eleven rules can produce a warning, and they are not all the same kind of thing.
+Twelve rules can produce a warning, and they are not all the same kind of thing.
 It helps to sort them by how likely they are to mean a genuine defect.
 
 **Usually a real problem.** `UNKNOWN_PANEL_REFERENCE` — a load points at a board
@@ -53,6 +53,8 @@ that is not in the register. Either the board is missing from the file or the
 reference is stale; both are worth fixing before handover.
 `DUPLICATE_CIRCUIT_REFERENCE` — two live assets claim the same way out of the
 same board. That is either a data error or a real double-loaded circuit.
+`SUPPLY_LOOP` — boards that feed each other in a circle, so that none of them leads
+back to a source.
 
 **Often a real problem, sometimes correct.** `MISSING_PANEL_REFERENCE` and
 `MISSING_CIRCUIT_REFERENCE` — a non-panel asset with no supply information.
