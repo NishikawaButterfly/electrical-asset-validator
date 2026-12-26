@@ -944,6 +944,10 @@ describe("Column mapping in the Compare tab", () => {
     await user.tab();
     expect(screen.getByLabelText("Power (kW)")).toHaveFocus();
     await user.tab();
+    expect(screen.getByLabelText("Save these choices as")).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Save mapping" })).toHaveFocus();
+    await user.tab();
     expect(
       screen.getByRole("button", { name: "Compare revisions" }),
     ).toHaveFocus();

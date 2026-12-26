@@ -61,14 +61,14 @@ async def test_config_endpoint_reports_auth_disabled_by_default(
     response = await client.get("/api/v1/config")
 
     assert response.status_code == 200
-    assert response.json() == {"auth_required": False}
+    assert response.json() == {"auth_required": False, "retention_minutes": 0}
 
 
 async def test_config_and_health_stay_open_when_auth_is_enabled(tmp_path: Path) -> None:
     async with _app_clients(tmp_path, [TOKEN_ALPHA]) as (anonymous, _, _):
         config = await anonymous.get("/api/v1/config")
         assert config.status_code == 200
-        assert config.json() == {"auth_required": True}
+        assert config.json() == {"auth_required": True, "retention_minutes": 0}
 
         health = await anonymous.get("/api/v1/health")
         assert health.status_code == 200

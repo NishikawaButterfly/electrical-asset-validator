@@ -179,6 +179,29 @@ async def test_the_value_of_an_earlier_finding_is_not_recorded(tmp_path: Path) -
     assert [row[-1] for row in sheet.values] == ["value", "not recorded"]
 
 
+async def test_a_database_without_saved_mappings_gets_them_and_keeps_its_rows(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.2.0")
+    async with started(path):
+        pass
+    # What revision 0005 made is taken away by hand, because no revision has a way down.
+    execute(path, "DROP TABLE saved_mappings")
+    execute(path, "UPDATE alembic_version SET version_num = '0004'")
+    before = stored(path, columns(path))
+    assert [len(before[table]) for table in TABLES] == [1, 1, 1, 1]
+
+    async with started(path) as client:
+        client.cookies.set("eav_session", OWNER)
+        assert stored(path, columns(path)) == before
+        body = {"name": "Block C", "mapping": {"Tag": "asset_tag"}}
+        assert (await client.post("/api/v1/mappings", json=body)).status_code == 201
+        assert len((await client.get("/api/v1/validations")).json()) == 1
+    assert stored(path, columns(path)) == before
+    assert compared(path) == []
+
+
 async def test_no_request_can_present_the_owner_of_the_runs_of_0_1_0(tmp_path: Path) -> None:
     """0.1.0 stored no owner, so its runs get one that no cookie or token stands for."""
     path = tmp_path / "earlier.db"

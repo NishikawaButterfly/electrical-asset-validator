@@ -250,6 +250,32 @@ jobs:
           )"
           test "${status}" = "404"
 
+      - name: Verify saved mappings on PostgreSQL
+        run: |
+          mappings=http://127.0.0.1:3000/api/v1/mappings
+          answers() {
+            expected="$1"
+            shift
+            status="$(curl --silent --show-error --output /tmp/mapping.json --write-out '%{http_code}' "$@")"
+            echo "expected ${expected}, got ${status}: $(cat /tmp/mapping.json)"
+            test "${status}" = "${expected}"
+          }
+          save() {
+            answers "$1" --cookie /tmp/session-cookies.txt --json "$2" "${mappings}"
+          }
+          columns='"mapping":{"Tag":"asset_tag","Voltage (V)":"voltage_v"}'
+          save 201 "{\"name\":\"Ñandú\",${columns}}"
+          save 409 "{\"name\":\"ÑANDÚ\",${columns}}"
+          save 200 "{\"name\":\"ÑANDÚ\",\"replace\":true,${columns}}"
+          # 100 characters whose key has 300, the most that the column holds.
+          longest="$(python -c "print('\ufb03' * 100)")"
+          save 201 "{\"name\":\"${longest}\",${columns}}"
+          answers 200 --cookie /tmp/session-cookies.txt "${mappings}"
+          id="$(python -c "import json; longest, replaced = json.load(open('/tmp/mapping.json', encoding='utf-8')); assert replaced['name'] == 'ÑANDÚ' and replaced['updated_at'] > replaced['created_at'] and list(replaced['mapping']) == ['Tag', 'Voltage (V)'] and longest['name'] == '\ufb03' * 100; print(replaced['id'])")"
+          answers 404 --request DELETE "${mappings}/${id}"
+          answers 204 --request DELETE --cookie /tmp/session-cookies.txt "${mappings}/${id}"
+          answers 404 --request DELETE --cookie /tmp/session-cookies.txt "${mappings}/${id}"
+
       - name: Verify the authenticated path with two isolated tokens
         env:
           # Fictional smoke-test tokens; the comma-separated form also
