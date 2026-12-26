@@ -49,6 +49,7 @@ class ValidationResponse(BaseModel):
     id: str
     filename: str
     created_at: datetime
+    software_version: str | None
     quality_score: float = Field(ge=0, le=100)
     metrics: ValidationMetrics
     issues: list[IssueResponse]
@@ -59,6 +60,7 @@ class ValidationHistoryItem(BaseModel):
     id: str
     filename: str
     created_at: datetime
+    software_version: str | None
     quality_score: float
     metrics: ValidationMetrics
 

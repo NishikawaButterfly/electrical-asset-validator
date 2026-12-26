@@ -35,6 +35,7 @@ export interface ValidationResult {
   id: string;
   filename: string;
   created_at: string;
+  software_version: string | null;
   quality_score: number;
   metrics: ValidationMetrics;
   issues: ValidationIssue[];
@@ -45,6 +46,7 @@ export interface ValidationSummary {
   id: string;
   filename: string;
   created_at: string;
+  software_version: string | null;
   quality_score: number;
   metrics: ValidationMetrics;
 }

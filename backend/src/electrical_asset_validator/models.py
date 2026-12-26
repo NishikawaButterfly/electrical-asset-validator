@@ -31,6 +31,8 @@ class ValidationRun(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, index=True
     )
+    # The version that made the run, or None for a run made before it was stored.
+    software_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     quality_score: Mapped[float] = mapped_column(Float)
     total_rows: Mapped[int] = mapped_column(Integer)
     valid_rows: Mapped[int] = mapped_column(Integer)

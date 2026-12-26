@@ -53,6 +53,7 @@ async def test_validation_history_detail_and_reports(
         "id",
         "filename",
         "created_at",
+        "software_version",
         "quality_score",
         "metrics",
         "issues",
