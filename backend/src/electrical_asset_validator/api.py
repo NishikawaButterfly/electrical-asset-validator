@@ -48,6 +48,7 @@ from .schemas import (
 from .services.comparison import compare_datasets
 from .services.ingest import (
     CANONICAL_COLUMNS,
+    Dataset,
     DatasetError,
     MappingError,
     normalize_header,
@@ -86,6 +87,21 @@ def _column_mapping(mapping: str | None) -> dict[str, str] | None:
         return parse_column_mapping(mapping)
     except MappingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _parse_revision(
+    label: str,
+    upload: UploadFile,
+    content: bytes,
+    shared_mapping: dict[str, str] | None,
+    own_mapping: str | None,
+) -> Dataset:
+    """Read one file of a comparison, naming the file in a mapping error."""
+    try:
+        mapping = shared_mapping if own_mapping is None else parse_column_mapping(own_mapping)
+        return parse_dataset(upload.filename or "", content, mapping)
+    except MappingError as exc:
+        raise HTTPException(status_code=422, detail=f"{label} file: {exc}") from exc
 
 
 def _utc_datetime(value: datetime) -> datetime:
@@ -370,19 +386,30 @@ def create_comparison(  # noqa: PLR0913, PLR0917 -- every parameter is a FastAPI
     before_file: UploadFile = File(...),
     after_file: UploadFile = File(...),
     mapping: str | None = Form(default=None),
+    before_mapping: str | None = Form(default=None),
+    after_mapping: str | None = Form(default=None),
     session: Session = Depends(get_session),
     scope_key: str = Depends(get_scope_key),
 ) -> ComparisonResponse:
     settings = _settings(request)
     before_content = _read_upload(before_file, settings)
     after_content = _read_upload(after_file, settings)
-    column_mapping = _column_mapping(mapping)
+    shared_mapping = _column_mapping(mapping)
+    if shared_mapping is not None and (before_mapping is not None or after_mapping is not None):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Send mapping for both files, or before_mapping and after_mapping, not both kinds."
+            ),
+        )
     try:
-        before_dataset = parse_dataset(before_file.filename or "", before_content, column_mapping)
-        after_dataset = parse_dataset(after_file.filename or "", after_content, column_mapping)
+        before_dataset = _parse_revision(
+            "Before", before_file, before_content, shared_mapping, before_mapping
+        )
+        after_dataset = _parse_revision(
+            "After", after_file, after_content, shared_mapping, after_mapping
+        )
         outcome = compare_datasets(before_dataset, after_dataset)
-    except MappingError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except DatasetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
