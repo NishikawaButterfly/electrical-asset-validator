@@ -141,12 +141,40 @@ storage are roadmap items for larger registers.
 Nginx proxies `/api/` to the backend. This avoids embedding environment-specific
 backend hosts in the compiled frontend and reduces cross-origin configuration.
 
+### Locked image dependencies
+
+`backend/pyproject.toml` declares ranges, and both images that run the backend
+install `backend/uv.lock`: the exact set those ranges resolved to when the
+lock was last regenerated, each file checked against its recorded hash. The
+project's wheel is built in a stage of its own with the setuptools the lock
+pins, without build isolation or a package index. pip resolves nothing while
+an image builds, so a new release reaches an image only through a change to
+the lock, which CI tests and audits first. CI also has uv resolve the lock
+again from PyPI at the locked versions, so a package added or taken out by
+hand, or a marker, an address or a hash changed, fails there even though the
+lock still matches `pyproject.toml`. A uv lockfile rather than a compiled
+requirements file, because Dependabot's uv updater relocks `uv.lock` from
+`pyproject.toml`, while its pip-compile and `uv pip compile` support
+regenerates a compiled file only from a `.in` source.
+
 ## Operational notes
 
 - Health checks gate backend startup on PostgreSQL and frontend startup on the
   backend.
-- Continuous integration builds both images and smoke-tests the complete
-  PostgreSQL-backed stack.
+- Continuous integration builds the two compose images and the
+  single-container image the demo is deployed from, checks that each backend
+  image installed from CI's own export of the lock, holds exactly the locked
+  packages and got no file from the project's wheel outside the project's own
+  package, and smoke-tests the demo image and the complete
+  PostgreSQL-backed stack. It fails on a known advisory in the frontend's
+  production dependencies, or in the locked packages the backend images
+  install or are built with; one of the latter that no release fixes yet can
+  be accepted by name until a set day. It also runs every Monday.
+- The audit reads the names and versions of packages, not the C libraries
+  that wheels bundle. The OpenSSL in psycopg-binary 3.3.8 lacked the fixes for
+  26 CVEs that two later OpenSSL releases brought, and no advisory named the
+  package. Such a fix reaches an image only with a newer release of the
+  package that bundles the library.
 - Configuration is supplied through environment variables; secrets are not
   committed.
 - Compose credentials are development defaults and must be changed outside a
