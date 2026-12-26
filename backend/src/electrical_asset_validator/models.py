@@ -24,7 +24,8 @@ class ValidationRun(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_public_id)
     # Scope key: the eav_session cookie value, or "token:<sha256>" when
     # bearer-token auth is enabled (see auth.token_scope_key). The column
-    # name predates token auth and is kept to avoid a schema migration.
+    # name predates token auth. The runs of 0.1.0, which stored no owner,
+    # have the value that migrations/versions/0002_owner_of_a_run.py gives.
     session_token: Mapped[str] = mapped_column(String(128), index=True)
     filename: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(

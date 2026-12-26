@@ -19,6 +19,7 @@ authors = [{ name = "Electrical Asset Validator contributors" }]
 # from this file, pins what the images install, and an image refuses to build
 # from a lock that no longer matches it.
 dependencies = [
+  "alembic>=1.16,<2",
   "fastapi>=0.115,<1",
   "openpyxl>=3.1,<4",
   # Pillow is not imported here: reportlab requires it, and openpyxl uses it

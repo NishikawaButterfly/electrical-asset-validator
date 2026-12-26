@@ -12,7 +12,6 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing
-from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +20,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine
 
 from electrical_asset_validator.config import Settings
-from electrical_asset_validator.database import Base
 from electrical_asset_validator.main import create_app
+from tests.tables import differences, newest_revision
 
 pytestmark = pytest.mark.anyio
 
@@ -63,22 +62,12 @@ def stored(path: Path, columns: dict[str, str]) -> dict[str, list[Any]]:
     }
 
 
-def differences(path: Path) -> list[Any]:
-    """Return what separates the tables of a database from the ones the models describe."""
+def compared(path: Path) -> list[Any]:
     engine = create_engine(f"sqlite:///{path.as_posix()}")
-    with engine.connect() as connection:
-        context = import_module("alembic.migration").MigrationContext.configure(
-            connection, opts={"compare_server_default": True}
-        )
-        found = import_module("alembic.autogenerate").compare_metadata(context, Base.metadata)
-    engine.dispose()
-    return list(found)
-
-
-def newest_revision() -> str:
-    script = import_module("alembic.script").ScriptDirectory
-    package = Path(import_module("electrical_asset_validator.migrations").__file__ or "").parent
-    return str(script(str(package)).get_current_head())
+    try:
+        return differences(engine)
+    finally:
+        engine.dispose()
 
 
 @asynccontextmanager
@@ -101,7 +90,7 @@ async def test_a_new_database_has_the_tables_the_models_describe(tmp_path: Path)
     path = tmp_path / "new.db"
     async with started(path):
         pass
-    assert differences(path) == []
+    assert compared(path) == []
     assert execute(path, "SELECT version_num FROM alembic_version") == [(newest_revision(),)]
 
 
@@ -127,7 +116,7 @@ async def test_an_earlier_database_is_brought_up_to_date(
         assert (await client.post("/api/v1/comparisons", files=revisions)).status_code == 201
 
     assert before["validation_runs"][0] in stored(path, earlier)["validation_runs"]
-    assert differences(path) == []
+    assert compared(path) == []
     assert execute(path, "SELECT version_num FROM alembic_version") == [(newest_revision(),)]
 
 
