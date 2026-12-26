@@ -84,7 +84,8 @@ requests and unrecognized multipart fields.
 - `GET /api/v1/validations/{id}/report.xlsx`
 - `GET /api/v1/validations/{id}/report.pdf`
 - `POST /api/v1/comparisons` with multipart fields `before_file` and
-  `after_file`
+  `after_file`, and optionally `mapping`, or `before_mapping` and
+  `after_mapping`
 - `GET /api/v1/comparisons/{id}`
 
 ## Optional token authentication

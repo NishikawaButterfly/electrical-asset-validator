@@ -644,13 +644,18 @@ main {
 }
 
 .mapping-row label {
-  overflow: hidden;
+  display: flex;
+  gap: 4px;
   min-width: 0;
   color: var(--ink);
   font-size: 0.74rem;
   font-weight: 650;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mapping-row__header {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mapping-row select {

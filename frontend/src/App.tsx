@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import {
   api,
   getErrorMessage,
@@ -12,7 +18,6 @@ import { Icon } from "./components/Icons";
 import { RecentValidations } from "./components/RecentValidations";
 import { ValidationResults } from "./components/ValidationResults";
 import type {
-  ColumnMapping,
   ComparisonResult,
   InspectionResult,
   ReportFormat,
@@ -20,9 +25,17 @@ import type {
   ValidationSummary,
 } from "./types/api";
 import { formatQualityScore } from "./utils/format";
+import {
+  mappingFor,
+  needsMapping,
+  selectionsFor,
+  type MappingSelections,
+} from "./utils/mapping";
 
 type WorkspaceMode = "validate" | "compare";
 type SubmissionState = "idle" | "validating" | "comparing";
+type Revision = "before" | "after";
+type AbortRef = RefObject<AbortController | null>;
 
 function toSummary(result: ValidationResult): ValidationSummary {
   return {
@@ -59,16 +72,23 @@ export default function App() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [completionAnnouncement, setCompletionAnnouncement] = useState("");
   const [inspection, setInspection] = useState<InspectionResult | null>(null);
-  const [mappingSelections, setMappingSelections] = useState<ColumnMapping>({});
+  const [mappingSelections, setMappingSelections] =
+    useState<MappingSelections>({});
+  const [revisionInspections, setRevisionInspections] = useState<
+    Record<Revision, InspectionResult | null>
+  >({ before: null, after: null });
+  const [revisionSelections, setRevisionSelections] =
+    useState<MappingSelections>({});
   const [configLoaded, setConfigLoaded] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [apiToken, setApiToken] = useState(() => getStoredApiToken());
   const [tokenDraft, setTokenDraft] = useState(() => getStoredApiToken());
   const resultsRef = useRef<HTMLElement>(null);
   const inspectionAbortRef = useRef<AbortController | null>(null);
+  const beforeAbortRef = useRef<AbortController | null>(null);
+  const afterAbortRef = useRef<AbortController | null>(null);
 
   const isSubmitting = submissionState !== "idle";
-  const unmatchedFields = inspection?.unmatched_canonical_fields ?? [];
 
   const clearResults = () => {
     setValidationResult(null);
@@ -144,37 +164,51 @@ export default function App() {
     if (nextMode !== mode) clearResults();
   };
 
+  const inspectFile = (
+    file: File | null,
+    abortRef: AbortRef,
+    onInspected: (result: InspectionResult) => void,
+  ) => {
+    abortRef.current?.abort();
+    if (!file) return;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    api
+      .createInspection(file, controller.signal)
+      .then((result) => {
+        // The answer about a file that was replaced comes too late.
+        if (!controller.signal.aborted) onInspected(result);
+      })
+      .catch(() => {
+        // A failed inspection never blocks a run; the backend reports
+        // contract problems when the file is submitted.
+      });
+  };
+
   const handleValidationFileChange = (file: File | null) => {
     setValidationFile(file);
     setSubmissionError(null);
     clearResults();
     setInspection(null);
     setMappingSelections({});
-    inspectionAbortRef.current?.abort();
-
-    if (!file) return;
-
-    const controller = new AbortController();
-    inspectionAbortRef.current = controller;
-
-    api
-      .createInspection(file, controller.signal)
-      .then(setInspection)
-      .catch((error: unknown) => {
-        // A failed inspection never blocks validation; the backend
-        // reports contract problems when the file is submitted.
-        if ((error as { name?: string }).name !== "AbortError") {
-          setInspection(null);
-        }
-      });
+    inspectFile(file, inspectionAbortRef, setInspection);
   };
 
-  const buildMapping = (): ColumnMapping => {
-    const mapping: ColumnMapping = {};
-    for (const [header, field] of Object.entries(mappingSelections)) {
-      if (field !== "") mapping[header] = field;
-    }
-    return mapping;
+  const handleRevisionFileChange = (revision: Revision, file: File | null) => {
+    const isBefore = revision === "before";
+    const remaining = revisionInspections[isBefore ? "after" : "before"];
+
+    (isBefore ? setBeforeFile : setAfterFile)(file);
+    setSubmissionError(null);
+    clearResults();
+    setRevisionInspections((current) => ({ ...current, [revision]: null }));
+    // What the other file does not use goes with the file that leaves.
+    setRevisionSelections((current) => selectionsFor(remaining, current));
+    inspectFile(file, isBefore ? beforeAbortRef : afterAbortRef, (result) =>
+      setRevisionInspections((current) => ({ ...current, [revision]: result })),
+    );
   };
 
   const handleValidation = async (event: FormEvent) => {
@@ -186,7 +220,10 @@ export default function App() {
     clearResults();
 
     try {
-      const result = await api.createValidation(validationFile, buildMapping());
+      const result = await api.createValidation(
+        validationFile,
+        mappingFor(inspection, mappingSelections),
+      );
       setValidationResult(result);
       setComparisonResult(null);
       setRecentItems((items) => [
@@ -212,7 +249,12 @@ export default function App() {
     clearResults();
 
     try {
-      const result = await api.createComparison(beforeFile, afterFile);
+      const result = await api.createComparison(
+        beforeFile,
+        afterFile,
+        mappingFor(revisionInspections.before, revisionSelections),
+        mappingFor(revisionInspections.after, revisionSelections),
+      );
       setComparisonResult(result);
       revealResults(
         `Comparison complete. ${result.summary.added} added, ${result.summary.removed} removed, and ${result.summary.changed} changed assets.`,
@@ -360,7 +402,7 @@ export default function App() {
               </div>
               <span className="secure-note">
                 <Icon name="shield" />
-                Files are sent when you start
+                Files are sent when you select them
               </span>
             </div>
 
@@ -420,18 +462,17 @@ export default function App() {
                   onFileChange={handleValidationFileChange}
                   onInvalidFile={setSubmissionError}
                 />
-                {validationFile && inspection && unmatchedFields.length > 0 && (
+                {needsMapping(inspection) && (
                   <ColumnMappingPanel
-                    columns={inspection.columns}
                     disabled={isSubmitting}
-                    onSelect={(header, field) =>
+                    files={[{ name: "file", inspection }]}
+                    onSelect={(key, field) =>
                       setMappingSelections((selections) => ({
                         ...selections,
-                        [header]: field,
+                        [key]: field,
                       }))
                     }
                     selections={mappingSelections}
-                    unmatchedFields={unmatchedFields}
                   />
                 )}
                 <div className="form-action">
@@ -474,11 +515,9 @@ export default function App() {
                     file={beforeFile}
                     id="before-file"
                     label="Before revision"
-                    onFileChange={(file) => {
-                      setBeforeFile(file);
-                      setSubmissionError(null);
-                      clearResults();
-                    }}
+                    onFileChange={(file) =>
+                      handleRevisionFileChange("before", file)
+                    }
                     onInvalidFile={setSubmissionError}
                   />
                   <div className="comparison-arrow" aria-hidden="true">
@@ -490,14 +529,35 @@ export default function App() {
                     file={afterFile}
                     id="after-file"
                     label="After revision"
-                    onFileChange={(file) => {
-                      setAfterFile(file);
-                      setSubmissionError(null);
-                      clearResults();
-                    }}
+                    onFileChange={(file) =>
+                      handleRevisionFileChange("after", file)
+                    }
                     onInvalidFile={setSubmissionError}
                   />
                 </div>
+                {(needsMapping(revisionInspections.before) ||
+                  needsMapping(revisionInspections.after)) && (
+                  <ColumnMappingPanel
+                    disabled={isSubmitting}
+                    files={[
+                      {
+                        name: "before file",
+                        inspection: revisionInspections.before,
+                      },
+                      {
+                        name: "after file",
+                        inspection: revisionInspections.after,
+                      },
+                    ]}
+                    onSelect={(key, field) =>
+                      setRevisionSelections((selections) => ({
+                        ...selections,
+                        [key]: field,
+                      }))
+                    }
+                    selections={revisionSelections}
+                  />
+                )}
                 <div className="form-action">
                   <span>
                     {beforeFile && afterFile

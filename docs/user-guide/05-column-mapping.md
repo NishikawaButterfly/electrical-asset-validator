@@ -15,6 +15,9 @@ appears under the file, headed **Map unrecognized columns**.
 The panel shows only the source headers that matched *nothing*. Headers that
 already matched are not listed, because there is nothing to decide about them.
 
+The **Compare revisions** tab offers the same panel for its two files. Chapter
+[12](12-comparing-revisions.md) shows how one panel serves both.
+
 ## A worked example
 
 `sample-data/case-study/register-as-received.csv` is a 22-row register from a
@@ -107,6 +110,11 @@ fourth one is the subtle case: mapping `Asset Name` to `asset_type` in a file
 that already has an `Asset Type` column would produce two `asset_type` columns,
 so it is refused rather than silently preferring one.
 
+On a comparison, a mapping error about one file starts with that file, for
+example `After file: Mapped source headers are not present in the file: tag.` An
+error in the field `mapping` itself, such as invalid JSON, names no file, because
+that field is for both.
+
 Mapped source headers are normalized the same way as file headers, so
 `{"Voltage (V)": "voltage_v"}` and `{"voltage (v)": "voltage_v"}` mean the same
 thing.
@@ -122,6 +130,9 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
   -F 'mapping={"Tag":"asset_tag","Panel":"panel_tag","Voltage (V)":"voltage_v","Power (kW)":"power_kw"}' \
   http://localhost:8000/api/v1/validations
 ```
+
+A comparison takes one mapping for each file. Chapter
+[12](12-comparing-revisions.md) has the command.
 
 You can also ask what the headers are without validating anything. This is what
 the page does when you select a file, and it stores nothing:
@@ -151,37 +162,16 @@ curl -F "file=@sample-data/case-study/register-as-received.csv;type=text/csv" \
 
 ## Two limitations worth planning around
 
-**A mapping is not saved.** It applies to one upload. A register that arrives in
-the same non-standard format every month has to be mapped again every month —
-four dropdowns each time. There is no saved profile, no template, and no way to
+**A mapping is not saved.** It applies to the files you have selected. A register
+that arrives in the same non-standard format every month has to be mapped again
+every month — four dropdowns each time. There is no saved profile, no template, and no way to
 export a mapping and reuse it. If that is tedious, rename the headers in your
 working copy once and keep the renamed file as your working format.
 
-**The comparison form does not offer mapping at all.** The **Compare revisions**
-tab has no mapping panel, and the page never sends a mapping with a comparison —
-so from the web page, two revisions with non-standard headers cannot be compared.
-Attempting it gives:
-
-```
-The before file is missing canonical columns: asset_tag, panel_tag, voltage_v, power_kw.
-```
-
-The API does accept a `mapping` field on a comparison, and it works: the same two
-files with the mapping above compared cleanly as 24 unchanged assets. So the
-options are to rename the headers in your copies, or to run that one comparison
-from the command line:
-
-```bash
-curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
-  -F "before_file=@revision-1.csv;type=text/csv" \
-  -F "after_file=@revision-2.csv;type=text/csv" \
-  -F 'mapping={"Tag":"asset_tag","Panel":"panel_tag","Voltage (V)":"voltage_v","Power (kW)":"power_kw"}' \
-  http://localhost:8000/api/v1/comparisons
-```
-
-One mapping is applied to **both** files, so the two revisions must use the same
-headers as each other. If the format changed between revisions, rename the
-headers in your copies instead.
+**In a comparison, a header has one choice for both files.** If both revisions
+have a header `Rating` that means voltage in one and power in the other, the page
+cannot say so. Rename it in one of your copies, or send a mapping for each file
+over the API.
 
 ---
 

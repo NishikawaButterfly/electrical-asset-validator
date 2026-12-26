@@ -193,11 +193,10 @@ was returned, and the asset may be beyond the cut
 
 ### "The before file is missing canonical columns: ..."
 
-One of the two files does not have all nine columns under matchable headings.
-The comparison form has no mapping panel, so from the browser both files must
-already use canonical headers. Rename the headings in your copies, or run the
-comparison from the command line with a mapping
-(chapter [5](05-column-mapping.md)).
+The file it names does not have all nine columns under matchable headings.
+Complete the panel **Map unrecognized columns** under the two files, then compare
+again (chapter [12](12-comparing-revisions.md)). If no heading holds the missing
+field, add the column to your copy of the file.
 
 ### "The after file contains duplicate asset_tag 'FAN-004'."
 

@@ -1,55 +1,114 @@
-import type { ColumnMapping, InspectedColumn } from "../types/api";
+import type { InspectionResult } from "../types/api";
+import {
+  headerKey,
+  mappingFor,
+  needsMapping,
+  type MappingSelections,
+} from "../utils/mapping";
+
+export interface MappingFile {
+  /** How the panel names the file when it has to tell two apart. */
+  name: string;
+  inspection: InspectionResult | null;
+}
 
 interface ColumnMappingPanelProps {
-  columns: InspectedColumn[];
-  unmatchedFields: string[];
-  selections: ColumnMapping;
+  files: MappingFile[];
+  selections: MappingSelections;
   disabled?: boolean;
-  onSelect: (header: string, field: string) => void;
+  onSelect: (key: string, field: string) => void;
+}
+
+interface MappingRow {
+  key: string;
+  header: string;
+  fileNames: string[];
+  fields: string[];
+}
+
+function buildRows(files: MappingFile[]): MappingRow[] {
+  const rows = new Map<string, MappingRow>();
+  for (const { name, inspection } of files) {
+    if (!needsMapping(inspection)) continue;
+    const fields = inspection.unmatched_canonical_fields;
+    for (const { header, canonical_field } of inspection.columns) {
+      if (canonical_field !== null) continue;
+      const key = headerKey(header);
+      const row = rows.get(key);
+      if (row) {
+        row.fileNames.push(name);
+        row.fields.push(...fields.filter((field) => !row.fields.includes(field)));
+      } else {
+        rows.set(key, { key, header, fileNames: [name], fields: [...fields] });
+      }
+    }
+  }
+  return [...rows.values()];
+}
+
+function describeCoverage(
+  files: MappingFile[],
+  selections: MappingSelections,
+): string {
+  const inspected = files.flatMap(({ name, inspection }) => {
+    if (!inspection) return [];
+    const covered = Object.values(mappingFor(inspection, selections));
+    const missing = inspection.unmatched_canonical_fields
+      .filter((field) => !covered.includes(field))
+      .join(", ");
+    return [{ name, missing }];
+  });
+  const alike =
+    inspected.length === files.length &&
+    inspected.every(({ missing }) => missing === inspected[0]?.missing);
+  const incomplete = inspected.filter(({ missing }) => missing !== "");
+
+  if (incomplete.length === 0) {
+    return alike
+      ? "Every canonical field is covered."
+      : `Every canonical field is covered in the ${inspected[0]?.name}.`;
+  }
+  return alike
+    ? `Still missing: ${incomplete[0]?.missing}.`
+    : incomplete
+        .map(({ name, missing }) => `Still missing in the ${name}: ${missing}.`)
+        .join(" ");
 }
 
 export function ColumnMappingPanel({
-  columns,
-  unmatchedFields,
+  files,
   selections,
   disabled = false,
   onSelect,
 }: ColumnMappingPanelProps) {
-  const unmappedColumns = columns.filter(
-    (column) => column.canonical_field === null,
-  );
-  const selectedFields = new Set(
-    Object.values(selections).filter((field) => field !== ""),
-  );
-  const missingFields = unmatchedFields.filter(
-    (field) => !selectedFields.has(field),
-  );
+  const rows = buildRows(files);
 
   return (
     <section aria-labelledby="mapping-title" className="mapping-panel">
       <strong id="mapping-title">Map unrecognized columns</strong>
       <p aria-live="polite" className="mapping-panel__missing">
-        {missingFields.length > 0
-          ? `Still missing: ${missingFields.join(", ")}.`
-          : "Every canonical field is covered."}
+        {describeCoverage(files, selections)}
       </p>
-      {unmappedColumns.length > 0 && (
+      {rows.length > 0 && (
         <ul className="mapping-panel__rows">
-          {unmappedColumns.map((column, index) => {
+          {rows.map((row, index) => {
             const selectId = `mapping-select-${index}`;
             return (
-              <li key={`${column.header}-${index}`} className="mapping-row">
-                <label htmlFor={selectId} title={column.header}>
-                  {column.header}
+              <li key={row.key} className="mapping-row">
+                <label htmlFor={selectId} title={row.header}>
+                  <span className="mapping-row__header">{row.header}</span>
+                  {row.fileNames.length < files.length && (
+                    <span> ({row.fileNames.join(", ")})</span>
+                  )}
                 </label>
                 <select
                   disabled={disabled}
                   id={selectId}
-                  onChange={(event) => onSelect(column.header, event.target.value)}
-                  value={selections[column.header] ?? ""}
+                  onChange={(event) => onSelect(row.key, event.target.value)}
+                  value={selections[row.key] ?? ""}
                 >
                   <option value="">Don&apos;t map</option>
-                  {unmatchedFields.map((field) => (
+                  {row.fields.map((field) => (
                     <option key={field} value={field}>
                       {field}
                     </option>

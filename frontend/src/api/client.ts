@@ -98,6 +98,16 @@ async function requestJson<T>(
   return (await response.json()) as T;
 }
 
+function appendMapping(
+  body: FormData,
+  field: string,
+  mapping?: ColumnMapping,
+): void {
+  if (mapping && Object.keys(mapping).length > 0) {
+    body.append(field, JSON.stringify(mapping));
+  }
+}
+
 export const api = {
   getConfig(signal?: AbortSignal): Promise<ApiConfig> {
     return requestJson<ApiConfig>("/config", { signal });
@@ -121,9 +131,7 @@ export const api = {
   ): Promise<ValidationResult> {
     const body = new FormData();
     body.append("file", file);
-    if (mapping && Object.keys(mapping).length > 0) {
-      body.append("mapping", JSON.stringify(mapping));
-    }
+    appendMapping(body, "mapping", mapping);
 
     return requestJson<ValidationResult>("/validations", {
       method: "POST",
@@ -149,11 +157,15 @@ export const api = {
   createComparison(
     beforeFile: File,
     afterFile: File,
+    beforeMapping?: ColumnMapping,
+    afterMapping?: ColumnMapping,
     signal?: AbortSignal,
   ): Promise<ComparisonResult> {
     const body = new FormData();
     body.append("before_file", beforeFile);
     body.append("after_file", afterFile);
+    appendMapping(body, "before_mapping", beforeMapping);
+    appendMapping(body, "after_mapping", afterMapping);
 
     return requestJson<ComparisonResult>("/comparisons", {
       method: "POST",
