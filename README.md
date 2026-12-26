@@ -595,3 +595,4 @@ come after that. No promises on timing.
 
 Released under the [MIT License](LICENSE). The fonts of the PDF report, DejaVu
 Sans, have [their own license](backend/src/electrical_asset_validator/fonts/LICENSE).
+The built page holds the code of React, and serves its license at `/licenses.md`.

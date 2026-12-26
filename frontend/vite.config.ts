@@ -7,6 +7,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // The page carries the code of React, whose license asks for its notice in
+    // every copy.
+    build: { license: { fileName: "licenses.md" } },
     server: {
       port: 5173,
       proxy: {
