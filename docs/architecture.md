@@ -133,6 +133,15 @@ so `services/pdf_text.py` decides from the font's table of characters and from
 Unicode properties which characters it can set. It prints U+FFFD for the others,
 and the report then points to the XLSX report.
 
+### A PDF report that depends on the run alone
+
+Each page ends with the time of the run in UTC, the version that made the run and
+"Page x of y". The version is stored with the run, so an export by a later
+version still names the one whose rules made the findings. The time in the
+metadata of the file is the time of the run too. The total of pages is known
+after the last one, so the report keeps its pages in memory until then and draws
+the last line of each at the end, instead of laying out the report twice.
+
 ### Synchronous MVP
 
 Uploads are processed within the request lifecycle, with synchronous endpoints

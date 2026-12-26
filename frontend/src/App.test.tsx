@@ -12,6 +12,7 @@ const validationResult: ValidationResult = {
   id: "validation-1",
   filename: "asset-register.csv",
   created_at: "2026-07-30T09:30:00Z",
+  software_version: "0.1.9",
   quality_score: 82.5,
   metrics: {
     total_rows: 24,

@@ -30,8 +30,10 @@ Uploading `sample-data/invalid-register.csv` gives:
 | Warnings | Findings that need judgement | **5** |
 | Information | Observations that cost nothing | **0** |
 
-Above them is the source filename and the completion time in your local time
-zone; to the right, **Download Excel** and **Download PDF** (chapters
+Above them is the source filename, the completion time in your local time zone,
+and a line that names the run as the PDF report does:
+`Run at 2026-08-14 15:10 UTC, software version 0.2.0`. To
+the right, **Download Excel** and **Download PDF** (chapters
 [15](15-xlsx-report.md) and [14](14-pdf-report.md)).
 
 ### Rows checked
@@ -107,6 +109,7 @@ The response is HTTP 201 and the complete result:
   "id": "0a0b7205-fa0b-44be-b575-9bcb44fb51af",
   "filename": "invalid-register.csv",
   "created_at": "2026-08-14T15:10:31.402816Z",
+  "software_version": "0.2.0",
   "quality_score": 58.2,
   "metrics": {
     "total_rows": 17,
@@ -135,7 +138,10 @@ Two of those metrics only differ on very large results:
 Chapter [19](19-limits.md) shows what a truncated result looks like.
 
 Timestamps in the API are UTC, marked with a trailing `Z`. The page converts
-them to your local time zone.
+them to your local time zone, and also shows the time of the run in UTC.
+
+`software_version` is the version that made the run. It is `null` for a run made
+before the version was stored; the page and the reports then say `not recorded`.
 
 ## Validating several files
 

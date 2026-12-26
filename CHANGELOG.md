@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Each page of the PDF report has the time of the run in UTC, the version of the
+  software that made the run, and "Page x of y". The version is stored with the
+  run, and the Summary sheet, the API (`software_version`) and the page show it.
+  For the runs made before, it is "not recorded" (#30).
 - The Compare tab maps unrecognized columns, as the validation tab does.
   `POST /api/v1/comparisons` takes a mapping for each file in `before_mapping`
   and `after_mapping` (#28).
@@ -32,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The PDF report of a run is the same file each time it is exported. Its metadata
+  had the time of the export (#30).
 - A logical cell is read as Excel shows it, `TRUE` or `FALSE`. The comparison took
   `TRUE` for the number 1 and `FALSE` for 0, and reported no change (#86).
 - The PDF report shows Latin, Greek and Cyrillic text, in a font that is embedded

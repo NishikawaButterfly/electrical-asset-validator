@@ -12,7 +12,7 @@ gives `invalid-register-validation-report.pdf`.
 A report can be produced at any time, including for a run you reopened from
 history (chapter [16](16-validation-history.md)). It is generated fresh on each
 download from the stored result, so the same run always produces the same
-document.
+document. Nothing in the file depends on when you download it.
 
 Over the API the file is named after the run instead:
 
@@ -46,6 +46,7 @@ Landscape A4. Top to bottom:
 5. **The findings table** — seven columns: Severity, Rule, Row, Asset tag, Field,
    Message, Suggestion. Every finding, in the same order as the screen
    (chapter [10](10-reading-findings.md)), one row each.
+6. **The last line** — see [below](#the-last-line-of-each-page).
 
 For `invalid-register.csv` the whole report is a single page.
 
@@ -53,8 +54,26 @@ For `invalid-register.csv` the whole report is a single page.
 
 When the findings do not fit, the table continues onto further pages and **the
 column headings repeat at the top of each one**, so a page pulled out of a bundle
-is still readable. The title, summary, and note appear on page 1 only. A
-validation with 150 findings produced an eight-page report.
+is still readable. The last line is on each page too. The title, summary, and
+note appear on page 1 only. A validation with 150 findings produced an eight-page
+report.
+
+## The last line of each page
+
+```
+Run at 2026-08-14 15:10 UTC, software version 0.2.0                 Page 1 of 1
+```
+
+- **When the validation ran**, in UTC. It is not the time of the download, and
+  not your local time; the page shows the same line under the filename.
+- **The version of the software that made the run.** Rules change between
+  releases, so it ties the findings to the rules that produced them. A report
+  downloaded after an update still names the version that made the run. A run made
+  before the version was stored says `software version not recorded`.
+- **The page and the number of pages**, so that you can check that a printed copy
+  is complete.
+
+The creation date in the file's PDF metadata is the time of the run as well.
 
 ## Truncation of long values
 
@@ -107,19 +126,9 @@ document you want to attach to a handover when the register is clean.
 
 Read this list before you rely on the PDF as evidence.
 
-- **No date.** The report shows the source filename and the validation
-  identifier, and nothing else about when it was produced. The creation date is
-  in the file's PDF metadata, where nobody looks and no printout shows it. If the
-  date matters — and on a handover it does — write it on the document, or attach
-  the Excel report instead, whose Summary sheet carries a full UTC timestamp.
-- **No page numbers.** An eight-page findings table has no "page 3 of 8"
-  anywhere. Number the pages yourself before circulating a long one.
 - **No register data.** The findings name the row and the field; they never show
   the offending value. `'voltage_v' must be greater than 0` does not tell the
   reader it said `-230`. To see the values, use the Excel report's Data sheet.
-- **No software version.** Rules change between releases, so a finding list is
-  only fully meaningful alongside the version that produced it. The version is
-  available from `/api/v1/health`; it is not on the report.
 - **No signature, approval, or sign-off block.**
 - **Nothing about a comparison.** Comparisons have no export at all
   (chapter [12](12-comparing-revisions.md)).

@@ -186,17 +186,19 @@ For the corrected register, from its result panel:
 
   ```
   Electrical Asset Validation Report
-  Source: register-corrected.csv    Validation ID: 27178854-c721-4a06-8fa5-f1b4538c29ef
+  Source: register-corrected.csv    Validation ID: 25a4c43a-e83a-44d0-882d-90f35f7d4a93
 
   Quality score  Rows  Valid rows  Errors  Warnings  Information
   100.0          24    24          0       0         0
 
   Findings
   No issues were found.
+
+  Run at 2026-12-26 16:57 UTC, software version 0.2.0              Page 1 of 1
   ```
 
-- **Download Excel** — the same numbers on its Summary sheet, with a full UTC
-  timestamp, plus the 24 validated rows on its Data sheet.
+- **Download Excel** — the same numbers, time and version on its Summary sheet,
+  plus the 24 validated rows on its Data sheet.
 
 The pack for Thursday, then:
 
@@ -207,13 +209,8 @@ The pack for Thursday, then:
 | The corrected register's clean certificate | PDF report from step 4 |
 | The corrected register as validated | Data sheet of the step 4 Excel report |
 | What changed since the last issued revision | Copied from step 6 |
-| The date each validation ran | Summary sheet of either Excel report |
+| The date each validation ran, and the software version | The last line of each PDF page, or the Summary sheet |
 | Warnings accepted rather than fixed, with reasons | **You write this.** Nothing in the tool records it |
-
-Two things you must add by hand, because neither export carries them: **the date
-on the PDF** (it has none on the page — chapter [14](14-pdf-report.md)) and **the
-software version**, from `/api/v1/health`, so the finding list stays meaningful
-when the rules change.
 
 ## What you can now say
 

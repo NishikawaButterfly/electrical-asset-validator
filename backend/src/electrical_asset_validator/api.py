@@ -19,6 +19,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session, selectinload
 
+from . import __version__
 from .auth import get_scope_key, require_token
 from .config import Settings
 from .database import get_session
@@ -138,6 +139,7 @@ def _validation_response(
         id=validation.id,
         filename=validation.filename,
         created_at=_utc_datetime(validation.created_at),
+        software_version=validation.software_version,
         quality_score=validation.quality_score,
         metrics=_metrics(validation),
         issues=[
@@ -167,6 +169,7 @@ def _history_item(validation: ValidationRun) -> ValidationHistoryItem:
         id=validation.id,
         filename=validation.filename,
         created_at=_utc_datetime(validation.created_at),
+        software_version=validation.software_version,
         quality_score=validation.quality_score,
         metrics=_metrics(validation),
     )
@@ -266,6 +269,7 @@ def create_validation(
     validation = ValidationRun(
         session_token=scope_key,
         filename=_safe_filename(file.filename, "upload"),
+        software_version=__version__,
         quality_score=outcome.quality_score,
         total_rows=outcome.total_rows,
         valid_rows=outcome.valid_rows,

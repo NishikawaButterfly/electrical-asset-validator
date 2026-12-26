@@ -12,15 +12,19 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from openpyxl import load_workbook
 from sqlalchemy import create_engine
 
+from electrical_asset_validator import __version__
 from electrical_asset_validator.config import Settings
 from electrical_asset_validator.main import create_app
+from tests.pdf_reader import read_pdf
 from tests.tables import differences, newest_revision
 
 pytestmark = pytest.mark.anyio
@@ -129,6 +133,32 @@ async def test_a_run_of_0_2_0_stays_with_its_session(tmp_path: Path) -> None:
         assert [run["filename"] for run in history] == ["register.csv"]
         report = await client.get(f"/api/v1/validations/{history[0]['id']}")
         assert report.json()["issues"][0]["rule"] == "UNKNOWN_PANEL_REFERENCE"
+
+
+async def test_the_version_that_made_an_earlier_run_is_not_recorded(
+    tmp_path: Path, clean_csv: bytes
+) -> None:
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.2.0")
+    async with started(path) as client:
+        client.cookies.set("eav_session", OWNER)
+        [earlier] = (await client.get("/api/v1/validations")).json()
+        detail = (await client.get(f"/api/v1/validations/{earlier['id']}")).json()
+        pdf = await client.get(detail["download_urls"]["pdf"])
+        xlsx = await client.get(detail["download_urls"]["excel"])
+        upload = {"file": ("assets.csv", clean_csv, "text/csv")}
+        await client.post("/api/v1/validations", files=upload)
+        listed = (await client.get("/api/v1/validations")).json()
+
+    assert detail["software_version"] is None
+    assert [run["software_version"] for run in listed] == [__version__, None]
+    assert any(
+        block.endswith(" UTC, software version not recorded")
+        for block in read_pdf(pdf.content).blocks
+    )
+    sheet = load_workbook(BytesIO(xlsx.content))["Summary"]
+    summary = {metric: value for metric, value in sheet.values}
+    assert summary["Software version"] == "not recorded"
 
 
 async def test_no_request_can_present_the_owner_of_the_runs_of_0_1_0(tmp_path: Path) -> None:

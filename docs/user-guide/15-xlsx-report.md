@@ -20,7 +20,7 @@ This is the working document. Three sheets.
 
 ## Sheet 1: Summary
 
-Two columns, `Metric` and `Value`, twelve rows. For the mapped case-study
+Two columns, `Metric` and `Value`, thirteen rows. For the mapped case-study
 register:
 
 | Metric | Value |
@@ -37,10 +37,13 @@ register:
 | Errors | `6` |
 | Warnings | `4` |
 | Information | `0` |
+| Software version | `0.2.0` |
 
-Two of these need a word. **Created at** is UTC, in full ISO form with a
-trailing `Z` — the only timestamp in either export, which is why this is the
-better of the two for evidence (chapter [14](14-pdf-report.md)). **Issues**
+Three of these need a word. **Created at** is when the validation ran, in UTC, in
+full ISO form with a trailing `Z`. The PDF report shows the same time to the
+minute (chapter [14](14-pdf-report.md#the-last-line-of-each-page)). **Software
+version** is the version that made the run, not the one that built the workbook;
+it says `not recorded` for a run made before the version was stored. **Issues**
 against **Returned issue details** differ only when a result was truncated; if
 **Issue details truncated** says `True`, the Issues sheet is incomplete and the
 counts above it are not (chapter [19](19-limits.md)).
@@ -125,7 +128,6 @@ instead.
   (chapter [12](12-comparing-revisions.md)).
 - **No pivot tables, charts, or per-rule totals.** Build them yourself from the
   Issues sheet.
-- **No software version**, for the same reason as the PDF.
 - **No protection or signing.** The workbook is fully editable, so it is a
   working document, not a tamper-evident record. If you need the finding list to
   be fixed, attach the PDF as well.

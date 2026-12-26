@@ -42,6 +42,7 @@ function toSummary(result: ValidationResult): ValidationSummary {
     id: result.id,
     filename: result.filename,
     created_at: result.created_at,
+    software_version: result.software_version,
     quality_score: result.quality_score,
     metrics: result.metrics,
   };

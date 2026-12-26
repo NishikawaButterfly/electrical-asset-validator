@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from functools import partial
 from io import BytesIO
 from typing import Any, cast
 from xml.sax.saxutils import escape
@@ -14,6 +15,7 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
     Paragraph,
     SimpleDocTemplate,
@@ -29,18 +31,22 @@ from .pdf_text import BOLD, REGULAR, REPLACEMENT, compose, printed
 HEADER_FILL = PatternFill("solid", fgColor="123B5D")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
 MAX_PDF_TEXT_CHARACTERS = 500
+PDF_MARGIN = 12 * mm
+# reportlab keeps this distance between the margin and the text.
+PDF_PADDING = 6
+VERSION_NOT_RECORDED = "not recorded"
 PDF_REPLACEMENT_NOTE = (
     f"This PDF cannot show some characters of the register and prints {REPLACEMENT} "
     "in their place; the XLSX report preserves the accepted source values."
 )
 
 
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def _utc_isoformat(value: datetime) -> str:
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    else:
-        value = value.astimezone(UTC)
-    return value.isoformat().replace("+00:00", "Z")
+    return _utc(value).isoformat().replace("+00:00", "Z")
 
 
 def _append_excel_row(sheet: Worksheet, values: list[Any] | tuple[Any, ...]) -> None:
@@ -94,6 +100,7 @@ def build_excel_report(validation: ValidationRun) -> bytes:
         ("Errors", validation.error_count),
         ("Warnings", validation.warning_count),
         ("Information", validation.info_count),
+        ("Software version", validation.software_version or VERSION_NOT_RECORDED),
     ):
         _append_excel_row(summary, [label, value])
     _style_sheet(summary)
@@ -156,19 +163,56 @@ class _PdfText:
         return escape(shown)
 
 
+class _ReportCanvas(Canvas):
+    """A canvas that ends each page with the run and with "Page x of y".
+
+    The number of pages is known after the last one, so each page stays open
+    until then.
+    """
+
+    def __init__(self, *args: Any, validation: ValidationRun, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        created_at = _utc(validation.created_at)
+        version = validation.software_version or VERSION_NOT_RECORDED
+        self._run = printed(
+            compose(f"Run at {created_at:%Y-%m-%d %H:%M} UTC, software version {version}")
+        )
+        self._open_pages: list[dict[str, Any]] = []
+        # reportlab would state the time of the export.
+        self.setDateFormatter(lambda *_: f"D:{created_at:%Y%m%d%H%M%S}+00'00'")
+
+    def showPage(self) -> None:
+        self._open_pages.append(dict(self.__dict__))
+        self._startPage()  # type: ignore[attr-defined]  # The stubs leave it out.
+
+    def save(self) -> None:
+        total = len(self._open_pages)
+        left = PDF_MARGIN + PDF_PADDING
+        right = landscape(A4)[0] - left
+        for number, page in enumerate(self._open_pages, start=1):
+            self.__dict__.update(page)
+            self.setFont(REGULAR.fontName, 7)
+            self.drawString(left, 8 * mm, self._run)
+            self.drawRightString(right, 8 * mm, f"Page {number} of {total}")
+            super().showPage()
+        super().save()
+
+
 def build_pdf_report(validation: ValidationRun) -> bytes:
     output = BytesIO()
     document = SimpleDocTemplate(
         output,
         pagesize=landscape(A4),
-        leftMargin=12 * mm,
-        rightMargin=12 * mm,
-        topMargin=12 * mm,
-        bottomMargin=12 * mm,
+        leftMargin=PDF_MARGIN,
+        rightMargin=PDF_MARGIN,
+        topMargin=PDF_MARGIN,
+        bottomMargin=PDF_MARGIN,
         title=f"Validation report {validation.id}",
         author="Electrical Asset Validator",
         # A page names the font it starts with even when no text is set in it.
         initialFontName=REGULAR.fontName,
+        # Keep the time of the export out of the identifier of the file.
+        invariant=1,
     )
     styles = getSampleStyleSheet()
     for name in ("Title", "Heading2"):
@@ -246,7 +290,7 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
     if not pdf_text.complete:
         story.insert(after_source, Paragraph(PDF_REPLACEMENT_NOTE, styles["BodyText"]))
 
-    document.build(story)
+    document.build(story, canvasmaker=partial(_ReportCanvas, validation=validation))
     return output.getvalue()
 
 
