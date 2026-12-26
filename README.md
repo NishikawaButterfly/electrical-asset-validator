@@ -42,8 +42,9 @@ verification.
 - Compare two revisions to get added, removed, and modified assets, plus
   field-level change details keyed by `asset_tag`.
 - Past validations stay retrievable through a versioned API.
-- Reports download as PDF or XLSX. The PDF shows Latin, Greek and Cyrillic text,
-  and says so when a register has text that it cannot show.
+- Reports download as PDF or XLSX. Both say when the run was made and by which
+  version of the software. The PDF numbers its pages. It shows Latin, Greek and
+  Cyrillic text, and says so when a register has text that it cannot show.
 
 The frontend is a responsive React app. The backend is a FastAPI service with
 an OpenAPI schema. Docker Compose runs the whole stack with PostgreSQL and

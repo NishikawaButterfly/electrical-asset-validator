@@ -212,8 +212,9 @@ curl --fail-with-body -o register-as-received-report.xlsx \
   http://localhost:8000/api/v1/validations/<id>/report.xlsx
 ```
 
-It has three sheets. `Summary` repeats the metrics above, `Issues` lists the
-ten findings with their rows and suggestions, and `Data` holds the parsed
-register under canonical headers. A PDF variant is available from the same
+It has three sheets. `Summary` repeats the metrics above, with the time of the
+run and the version of the software that made it. `Issues` lists the ten
+findings with their rows and suggestions, and `Data` holds the parsed register
+under canonical headers. A PDF variant is available from the same
 response. Validation ids are generated per upload, so your `<id>` and
 timestamps will differ; the findings will not.

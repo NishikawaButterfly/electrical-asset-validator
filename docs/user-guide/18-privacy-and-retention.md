@@ -14,7 +14,7 @@ A validation stores, on the server, for as long as the deployment keeps it:
 - The **nine canonical columns of every row**, as accepted — your register's
   data, in the database.
 - Every **finding**, with its message, row, asset tag, field, and suggestion.
-- The score, the counts, and the timestamp.
+- The score, the counts, the timestamp, and the version of the software.
 - The **source column headers** of your file.
 
 A comparison stores both filenames, the counts, and the added, removed, and

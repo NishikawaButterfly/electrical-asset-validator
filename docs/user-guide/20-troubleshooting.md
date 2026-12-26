@@ -274,7 +274,8 @@ opened the page.
 
 ## When you need to report a problem
 
-Include the version from `/api/v1/health`, the exact message, the row it named,
+Include the software version that the result shows, or the one from
+`/api/v1/health` when there is no result, the exact message, the row it named,
 and — if you can share it — a cut-down file that reproduces it. Because
 validation is deterministic, a file that produces a finding will produce it every
 time, which makes a small example the fastest possible fix.

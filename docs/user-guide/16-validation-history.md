@@ -78,8 +78,9 @@ has passed. Chapter [20](20-troubleshooting.md) works through them.
 curl --cookie jar.txt http://localhost:8000/api/v1/validations
 ```
 
-Returns the summaries — id, filename, timestamp, score, and metrics — newest
-first, but **not** the findings. Fetch a single run by id for those:
+Returns the summaries — id, filename, timestamp, software version, score, and
+metrics — newest first, but **not** the findings. Fetch a single run by id for
+those:
 
 ```bash
 curl --cookie jar.txt http://localhost:8000/api/v1/validations/<id>
