@@ -153,6 +153,10 @@ jobs:
           curl --fail --show-error http://127.0.0.1:8001/api/v1/health
           curl --fail --show-error --silent http://127.0.0.1:8001/ \
             | grep --fixed-strings '<title>Electrical Asset Validator</title>'
+          # The page holds the code of React, whose license asks for its
+          # notice in every copy.
+          curl --fail --show-error --silent http://127.0.0.1:8001/licenses.md \
+            | grep --fixed-strings 'Meta Platforms, Inc.'
           docker rm --force demo
 
       - name: Bring a PostgreSQL database of 0.1.0 up to date
@@ -226,6 +230,8 @@ jobs:
         run: |
           curl --fail --show-error http://127.0.0.1:8000/api/v1/health
           curl --fail --show-error http://127.0.0.1:3000/health
+          curl --fail --show-error --silent http://127.0.0.1:3000/licenses.md \
+            | grep --fixed-strings 'Meta Platforms, Inc.'
           curl --fail --show-error --silent http://127.0.0.1:8000/api/v1/config \
             | grep --fixed-strings '"auth_required":false'
 

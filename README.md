@@ -133,7 +133,9 @@ The complete baseline rule catalogue is in
 
 ## Run with Docker
 
-Prerequisites: Docker Engine with Docker Compose v2.
+Prerequisites: Docker Engine with Docker Compose v2. Without Docker, a release has
+the files that a computer with Python needs, with a signature that shows where they
+were built: see [Releases](docs/releases.md).
 
 The development defaults bind published ports to `127.0.0.1` and start the
 whole stack with one command:
@@ -273,7 +275,8 @@ npm run build
 `backend/pyproject.toml` declares the ranges the backend accepts, and
 `backend/uv.lock` pins one version inside them for every package: the
 runtime dependencies the images ship, the pip they install and the
-setuptools they build the project with, and the dev extra CI installs. uv
+setuptools they build the project with, the dev extra CI installs, and the
+tool that lists the packages of a release. uv
 generates the lock from `pyproject.toml` and records, for every pinned
 version, the sha256 of each file PyPI serves for the Pythons the project
 supports. One resolution covers every platform and every one of those
@@ -449,10 +452,11 @@ exported report it produces is committed next to it.
 ├── docs/
 │   ├── architecture.md      Runtime boundaries and design decisions
 │   ├── case-study.md        Worked example from raw file to clean register
+│   ├── releases.md          Files of a release: how to install, check and make them
 │   ├── rules.md             Validation and comparison rule catalogue
 │   └── user-guide/          User manual, one chapter per operation
 ├── .github/dependabot.yml   Weekly dependency update pull requests
-├── .github/workflows/ci.yml Backend and frontend continuous integration
+├── .github/workflows/       Continuous integration, and the files of a release
 ├── .env.example             Local configuration template
 └── docker-compose.yml       Frontend, backend, and PostgreSQL stack
 ```
@@ -595,3 +599,4 @@ come after that. No promises on timing.
 
 Released under the [MIT License](LICENSE). The fonts of the PDF report, DejaVu
 Sans, have [their own license](backend/src/electrical_asset_validator/fonts/LICENSE).
+The built page holds the code of React, and serves its license at `/licenses.md`.

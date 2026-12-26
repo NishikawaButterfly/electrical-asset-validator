@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A release has files to install it without Docker: the server, its packages with
+  their hashes, and the built page. Checksums, two lists of packages and a signed
+  provenance come with them. [Releases](docs/releases.md) says how to install and
+  check them.
 - A rule finds the boards that supply each other in a loop, `SUPPLY_LOOP`. One
   finding gives the path with its rows. A board that names itself is an error, and a
   longer loop is a warning. No rule noticed them (#87).
@@ -42,14 +46,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   charts, macros and links are not (#40).
 - Pillow 13 or later is required, the first release past its known
   advisories (#39).
-- The package metadata declares the license as the SPDX expression `MIT`
-  (PEP 639). Building from source needs setuptools 77 or later (#41).
+- The package metadata declares the licenses as an SPDX expression (PEP 639), `MIT`
+  for the code and `Bitstream-Vera` for the fonts of the PDF report. Building from
+  source needs setuptools 84.1 or later (#41).
 - The database records the revision of its tables, and the backend does not start
   with one that a later version has changed. Make a backup before you update: it
   is the way back, and the README has the commands (#79).
 
 ### Fixed
 
+- The built page has the license of React, whose code it holds, at `/licenses.md`.
 - The page opens on a Windows computer that takes `.js` files for plain text. The
   browser refused its script, and the page stayed empty (#92).
 - The PDF report is built when a text needs more lines than a page has, such as a

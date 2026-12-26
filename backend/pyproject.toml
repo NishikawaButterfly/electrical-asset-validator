@@ -12,8 +12,9 @@ version = "0.3.0"
 description = "API for validating and comparing electrical asset registers."
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
-license-files = ["LICENSE"]
+# The code, and the fonts of the PDF report.
+license = "MIT AND Bitstream-Vera"
+license-files = ["LICENSE", "src/electrical_asset_validator/fonts/LICENSE"]
 authors = [{ name = "Electrical Asset Validator contributors" }]
 # These ranges are what the backend accepts. uv.lock, which uv lock generates
 # from this file, pins what the images install, and an image refuses to build
@@ -59,6 +60,9 @@ image = ["pip>=26.2"]
 # What the images build the project's wheel with: [build-system].requires,
 # locked with its hashes like everything an image installs.
 build = ["setuptools>=84.1"]
+# What lists the packages of the server for the files of a release. Only the
+# workflow that builds those files installs it.
+release = ["cyclonedx-bom>=9.0.2,<10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
