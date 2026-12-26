@@ -241,7 +241,8 @@ def _add_naming_findings(
             compact = compact_spaces(raw_value)
             key = compact.casefold()
             preferred = preferred_by_key[key]
-            if str(raw_value) != preferred:
+            # Its suggestion has the right spaces too, so one warning is enough.
+            if compact != preferred:
                 findings.append(
                     Finding(
                         severity="warning",
@@ -255,6 +256,7 @@ def _add_naming_findings(
                 )
                 continue
 
+            _add_whitespace_finding(row_number, record, field, findings)
             if not repeated_values or wording_counts[wording(key)] != 1:
                 continue
             closest = spelling_check.closest(key, repeated_values)
@@ -407,26 +409,26 @@ def _add_status_findings(
         )
 
 
-def _add_whitespace_findings(
+def _add_whitespace_finding(
     row_number: int,
     record: dict[str, Any],
-    asset_tag: str | None,
+    field: str,
     findings: FindingCollector,
 ) -> None:
-    for field in ("asset_name", "asset_type", "location"):
-        value = record.get(field)
-        if not is_blank(value) and str(value) != compact_spaces(value):
-            findings.append(
-                Finding(
-                    severity="warning",
-                    rule="NAMING_NORMALIZATION",
-                    row=row_number,
-                    asset_tag=asset_tag,
-                    field=field,
-                    message=f"Remove repeated whitespace from '{field}'.",
-                    suggestion=compact_spaces(value),
-                )
-            )
+    value = record.get(field)
+    if is_blank(value) or str(value) == compact_spaces(value):
+        return
+    findings.append(
+        Finding(
+            severity="warning",
+            rule="NAMING_NORMALIZATION",
+            row=row_number,
+            asset_tag=_display_tag(record),
+            field=field,
+            message=f"Remove repeated whitespace from '{field}'.",
+            suggestion=compact_spaces(value),
+        )
+    )
 
 
 def _add_row_findings(
@@ -460,7 +462,7 @@ def _add_row_findings(
 
         _add_electrical_findings(row_number, record, asset_tag, findings)
         _add_status_findings(row_number, record, asset_tag, findings)
-        _add_whitespace_findings(row_number, record, asset_tag, findings)
+        _add_whitespace_finding(row_number, record, "asset_name", findings)
 
     return tag_rows, records_by_tag
 
