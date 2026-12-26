@@ -1,5 +1,6 @@
 export interface ApiConfig {
   auth_required: boolean;
+  retention_minutes?: number;
 }
 
 export type IssueSeverity = "error" | "warning" | "info";
@@ -100,3 +101,11 @@ export interface ComparisonResult {
 }
 
 export type ReportFormat = "xlsx" | "pdf";
+
+export interface SavedMapping {
+  id: string;
+  name: string;
+  mapping: ColumnMapping;
+  created_at: string;
+  updated_at: string;
+}

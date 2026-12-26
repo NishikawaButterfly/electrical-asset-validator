@@ -4,6 +4,7 @@ import type {
   ComparisonResult,
   InspectionResult,
   ReportFormat,
+  SavedMapping,
   ValidationResult,
   ValidationSummary,
 } from "../types/api";
@@ -76,10 +77,7 @@ async function parseError(response: Response): Promise<ApiError> {
   );
 }
 
-async function requestJson<T>(
-  path: string,
-  init?: RequestInit,
-): Promise<T> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`${API_ROOT}${path}`, {
     ...init,
     // The session cookie scopes stored runs to this browser session.
@@ -95,6 +93,14 @@ async function requestJson<T>(
     throw await parseError(response);
   }
 
+  return response;
+}
+
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await request(path, init);
   return (await response.json()) as T;
 }
 
@@ -172,6 +178,26 @@ export const api = {
       body,
       signal,
     });
+  },
+
+  listMappings(signal?: AbortSignal): Promise<SavedMapping[]> {
+    return requestJson<SavedMapping[]>("/mappings", { signal });
+  },
+
+  saveMapping(
+    name: string,
+    mapping: ColumnMapping,
+    replace: boolean,
+  ): Promise<SavedMapping> {
+    return requestJson<SavedMapping>("/mappings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, mapping, replace }),
+    });
+  },
+
+  async deleteMapping(id: string): Promise<void> {
+    await request(`/mappings/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
 
   reportUrl(validationId: string, format: ReportFormat): string {

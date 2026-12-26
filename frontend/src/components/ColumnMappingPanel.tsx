@@ -1,22 +1,19 @@
-import type { InspectionResult } from "../types/api";
 import {
   headerKey,
   mappingFor,
   needsMapping,
+  type MappingFile,
   type MappingSelections,
 } from "../utils/mapping";
-
-export interface MappingFile {
-  /** How the panel names the file when it has to tell two apart. */
-  name: string;
-  inspection: InspectionResult | null;
-}
+import { SavedMappings } from "./SavedMappings";
 
 interface ColumnMappingPanelProps {
   files: MappingFile[];
   selections: MappingSelections;
   disabled?: boolean;
+  savedNote: string;
   onSelect: (key: string, field: string) => void;
+  onApply: (selections: MappingSelections) => void;
 }
 
 interface MappingRow {
@@ -79,7 +76,9 @@ export function ColumnMappingPanel({
   files,
   selections,
   disabled = false,
+  savedNote,
   onSelect,
+  onApply,
 }: ColumnMappingPanelProps) {
   const rows = buildRows(files);
 
@@ -89,36 +88,44 @@ export function ColumnMappingPanel({
       <p aria-live="polite" className="mapping-panel__missing">
         {describeCoverage(files, selections)}
       </p>
-      {rows.length > 0 && (
-        <ul className="mapping-panel__rows">
-          {rows.map((row, index) => {
-            const selectId = `mapping-select-${index}`;
-            return (
-              <li key={row.key} className="mapping-row">
-                <label htmlFor={selectId} title={row.header}>
-                  <span className="mapping-row__header">{row.header}</span>
-                  {row.fileNames.length < files.length && (
-                    <span> ({row.fileNames.join(", ")})</span>
-                  )}
-                </label>
-                <select
-                  disabled={disabled}
-                  id={selectId}
-                  onChange={(event) => onSelect(row.key, event.target.value)}
-                  value={selections[row.key] ?? ""}
-                >
-                  <option value="">Don&apos;t map</option>
-                  {row.fields.map((field) => (
-                    <option key={field} value={field}>
-                      {field}
-                    </option>
-                  ))}
-                </select>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <SavedMappings
+        disabled={disabled}
+        files={files}
+        note={savedNote}
+        onApply={onApply}
+        selections={selections}
+      >
+        {rows.length > 0 && (
+          <ul className="mapping-panel__rows">
+            {rows.map((row, index) => {
+              const selectId = `mapping-select-${index}`;
+              return (
+                <li key={row.key} className="mapping-row">
+                  <label htmlFor={selectId} title={row.header}>
+                    <span className="mapping-row__header">{row.header}</span>
+                    {row.fileNames.length < files.length && (
+                      <span> ({row.fileNames.join(", ")})</span>
+                    )}
+                  </label>
+                  <select
+                    disabled={disabled}
+                    id={selectId}
+                    onChange={(event) => onSelect(row.key, event.target.value)}
+                    value={selections[row.key] ?? ""}
+                  >
+                    <option value="">Don&apos;t map</option>
+                    {row.fields.map((field) => (
+                      <option key={field} value={field}>
+                        {field}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SavedMappings>
     </section>
   );
 }
