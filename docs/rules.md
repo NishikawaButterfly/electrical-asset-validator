@@ -39,8 +39,9 @@ has: the size that a workbook may state for a sheet is ignored, because it can
 be wrong.
 
 An XLSX formula cell contributes the result the authoring application stored
-for it; the service evaluates nothing. A workbook that stores no result for a
-formula—one written programmatically and never opened by a spreadsheet
+for it; the service evaluates nothing. An empty text, as from
+`=IF(H2="","",H2)`, is a result too and reads as a blank cell. A workbook that
+stores no result for a formula—one written programmatically and never opened by a spreadsheet
 application—cannot be given a reliable cell model and is rejected with an HTTP
 `400` naming the count and the first such cell. A stored error value such as
 `#DIV/0!` is a result, and reaches the rules as an invalid number on its row.

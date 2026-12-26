@@ -167,6 +167,10 @@ see chapter [15](15-xlsx-report.md).
   score of **100**. A register assembled by formula from a transformer schedule
   or a sum of circuits is read as the numbers an engineer sees on screen.
 
+  A formula that shows nothing, such as `=IF(H2="","",H2)`, is read as a blank
+  cell. So formulas copied on to rows that have no asset yet add no rows to the
+  register: a row in which every cell shows nothing is a blank line.
+
   The result is the one **your spreadsheet stored** when it last saved the
   file. This software does not calculate anything; it reads what Excel or
   LibreOffice already worked out. That distinction is the whole of the next

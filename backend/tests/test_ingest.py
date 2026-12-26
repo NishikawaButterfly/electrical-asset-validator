@@ -19,6 +19,7 @@ from electrical_asset_validator.services.ingest import (
 )
 from electrical_asset_validator.services.validation import validate_dataset
 from tests.conftest import (
+    EMPTY_FORMULA,
     FORMULA_RESULTS,
     FORMULA_ROWS,
     edit_parts,
@@ -134,6 +135,63 @@ def test_a_formula_the_workbook_stored_as_an_error_is_reported_by_the_rules() ->
     assert [(finding.rule, finding.row, finding.field) for finding in findings] == [
         ("INVALID_NUMBER", 3, "power_kw")
     ]
+
+
+@pytest.mark.parametrize("no_text", ["<v></v>", "<v/>"])
+def test_a_formula_whose_result_is_empty_reads_as_a_blank_cell(no_text: str) -> None:
+    panel, motor = FORMULA_ROWS
+    blank = xlsx_bytes([panel, [*motor[:5], None, *motor[6:]]])
+    formula = xlsx_bytes([panel, [*motor[:5], EMPTY_FORMULA, *motor[6:]]])
+    stored = with_cached_values(formula, {**FORMULA_RESULTS, "F3": ""})
+    stored = replace_in_sheet(stored, "<v></v>", no_text)
+
+    dataset = parse_dataset("assets.xlsx", stored)
+
+    assert dataset.records[1]["circuit_ref"] is None
+    assert dataset == parse_dataset("assets.xlsx", with_cached_values(blank, FORMULA_RESULTS))
+
+
+def test_rows_whose_formulas_give_nothing_are_blank(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A register can carry its formulas on to rows that hold no asset yet."""
+    monkeypatch.setattr(ingest, "MAX_ROWS", 2)
+    unused = [EMPTY_FORMULA] * len(CANONICAL_COLUMNS)
+    nothing = {f"{column}{row}": "" for row in (3, 5) for column in "ABCDEFGHI"}
+    spaces = {f"{column}6": " " for column in "ABCDEFGHI"}
+    content = xlsx_bytes([PANEL, unused, MOTOR, unused, unused])
+    content = with_cached_values(content, {**nothing, **spaces})
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    assert dataset.row_numbers == [2, 4]
+    assert dataset.records == parse_dataset("assets.xlsx", xlsx_bytes([PANEL, MOTOR])).records
+
+
+def test_a_header_whose_formula_gives_nothing_adds_no_column() -> None:
+    rows = [[*row, EMPTY_FORMULA] for row in FORMULA_ROWS]
+    content = xlsx_bytes(rows, header=[*CANONICAL_COLUMNS, EMPTY_FORMULA])
+    content = with_cached_values(content, {**FORMULA_RESULTS, "J1": "", "J2": "", "J3": ""})
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    plain = with_cached_values(xlsx_bytes(FORMULA_ROWS), FORMULA_RESULTS)
+    assert dataset == parse_dataset("assets.xlsx", plain)
+
+
+def test_a_text_formula_without_a_result_is_refused() -> None:
+    """The type alone is no result: a program can write it for a formula that it never ran."""
+    content = with_cached_values(xlsx_bytes(FORMULA_ROWS), {**FORMULA_RESULTS, "H3": ""})
+    content = replace_in_sheet(content, "<v></v>", "")
+
+    with pytest.raises(DatasetError, match="a formula in cell H3 with no stored result"):
+        parse_dataset("assets.xlsx", content)
+
+
+def test_a_header_of_formulas_that_were_never_calculated_is_refused_as_such() -> None:
+    content = xlsx_bytes(FORMULA_ROWS, header=[f'="{name}"' for name in CANONICAL_COLUMNS])
+
+    message = "has 12 formulas with no stored result, the first in cell A1"
+    with pytest.raises(DatasetError, match=message):
+        parse_dataset("assets.xlsx", content)
 
 
 @pytest.mark.parametrize("size", [None, "A1", "A1:I2", "A1:C3", "A1:XFD1048576"])

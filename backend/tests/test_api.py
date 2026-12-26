@@ -14,6 +14,7 @@ from electrical_asset_validator.services.ingest import (
     MAX_CELL_CHARACTERS,
 )
 from tests.conftest import (
+    EMPTY_FORMULA,
     FORMULA_RESULTS,
     FORMULA_ROWS,
     csv_bytes,
@@ -175,6 +176,24 @@ async def test_a_workbook_with_calculated_formulas_validates_on_its_values(
 
     assert response.status_code == 201
     payload = response.json()
+    assert payload["quality_score"] == 100
+    assert payload["issues"] == []
+
+
+async def test_formulas_that_show_nothing_below_the_data_do_not_count_against_it(
+    client: AsyncClient,
+) -> None:
+    unused = [EMPTY_FORMULA] * len(CANONICAL_COLUMNS)
+    nothing = {f"{column}{row}": "" for row in (4, 5) for column in "ABCDEFGHI"}
+    content = with_cached_values(
+        xlsx_bytes([*FORMULA_ROWS, unused, unused]), {**FORMULA_RESULTS, **nothing}
+    )
+
+    response = await client.post("/api/v1/validations", files=_files(content, "assets.xlsx"))
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["metrics"]["total_rows"] == 2
     assert payload["quality_score"] == 100
     assert payload["issues"] == []
 
