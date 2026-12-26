@@ -93,9 +93,9 @@ LibreOffice, check that nothing is missing, and save it again.
 
 ### "The first XLSX worksheet has a row or a cell out of place at row 3."
 
-The rows of the file are out of order, or a row or a cell is there twice, so it
-does not say what the sheet holds. Open it in Excel or LibreOffice, compare it
-with its source, and save it again.
+The rows of the file are out of order, a row or a cell is there twice, or a cell
+names another row than its own, so the file does not say what the sheet holds.
+Open it in Excel or LibreOffice, compare it with its source, and save it again.
 
 ### "XLSX row 2 contains data beyond the header columns."
 
