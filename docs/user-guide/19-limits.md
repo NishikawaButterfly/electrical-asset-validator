@@ -117,6 +117,17 @@ in 37,500 numbered rooms made no comparison at all. A name with another wording 
 still compared with every repeated room that starts with the same letter and is
 about as long, so with 10,000 such rooms, 25 names reach the cap.
 
+## Saved mappings
+
+| Cap | Value | Message |
+|-----|-------|---------|
+| Mappings of one session or token | 50 | `No more than 50 mappings can be saved. Delete one first.` |
+| Characters in a name | 1 to 100 | `The name of a mapping must have 1 to 100 characters.` |
+| Size of the request that saves one | 64 KiB | `A saved mapping must be no larger than 64 KiB.` |
+
+The first cap is not raised by replacing a mapping, which stays one
+(chapter [5](05-column-mapping.md#saving-a-mapping-for-the-next-file)).
+
 ## Comparison details
 
 A comparison is refused when it would produce more than **10,000 details** —
@@ -171,7 +182,7 @@ completes promptly. There is also no way to cancel a running validation.
 
 - **The number of validations you may run.** No quota, no rate limit in the
   application.
-- **How long a run is kept**, unless the deployment sets a retention window
+- **How long a run or a saved mapping is kept**, unless the deployment sets a retention window
   (chapter [18](18-privacy-and-retention.md)).
 - **How many times a report may be downloaded.**
 - **The number of distinct asset types or locations** in a register, although the

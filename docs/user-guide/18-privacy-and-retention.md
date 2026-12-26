@@ -21,6 +21,10 @@ A validation stores, on the server, for as long as the deployment keeps it:
 A comparison stores both filenames, the counts, and the added, removed, and
 changed details, including the before and after values of every changed field.
 
+A column mapping is stored when you save it under a name: the name, the headers of
+your file that it maps, their fields, and when it was made and last saved. No run
+refers to it.
+
 **Your data is stored, not just your results.** The Data sheet of the Excel
 report (chapter [15](15-xlsx-report.md)) is that stored copy, which makes it easy
 to check. Columns outside the canonical nine are not stored.
@@ -44,6 +48,8 @@ tested from both sides:
   not exist, so nobody can probe for other people's runs.
 - The report URLs are scoped the same way. A foreign report answers 404.
 - In token mode, one token fetching another token's run gets the same 404.
+- Saved mappings follow the same scope. Another session does not see them listed,
+  and to delete one by its identifier answers 404 `Saved mapping not found.`
 
 **The people who run the server: yes, completely.** Uploaded rows are stored
 unencrypted. Anyone with database access, a backup, or a copy of the server's
@@ -57,9 +63,13 @@ credentials. Chapter [17](17-authentication.md).
 
 ## Retention
 
-A deployment can be configured to delete stored runs after a set number of
-minutes. The default is to keep them **indefinitely** — a local installation with
+A deployment can be configured to delete stored runs and saved mappings after a
+set number of minutes. The default is to keep them **indefinitely** — a local installation with
 no configuration keeps every run until somebody clears the database.
+
+A run counts from when it was made. A saved mapping counts from when it was last
+saved, so saving it again starts its time again, and applying it does not. The
+mapping panel shows the number of minutes.
 
 Where retention is switched on, this is what happens, measured on an instance
 with a one-minute window:
@@ -95,7 +105,7 @@ banner says what it is:
 Take that literally. Specifically:
 
 - **It is open.** No token. Anyone on the internet can use it.
-- **It runs with a 30-minute retention window**, and its uploads are capped at
+- **It runs with a 30-minute retention window**, for saved mappings too, and its uploads are capped at
   **2 MB**, not the 10 MB of a default installation.
 - **It is administered by somebody you do not know**, and your register is
   stored unencrypted on their machine for the duration. Session scoping protects

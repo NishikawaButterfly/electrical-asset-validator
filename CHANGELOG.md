@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A column mapping can be saved under a name and applied to a later file, in both
+  tabs of the page. The panel offers a saved mapping that fits the file and names
+  the headers that the file lacks. The API has `GET`, `POST` and
+  `DELETE /api/v1/mappings`, and `GET /api/v1/config` also gives
+  `retention_minutes` (#31).
 - A finding shows the value that it objects to: in the page, in both reports and
   in the API (`value`). In the Issues sheet it is the last column. It is cut to 200
   characters, and a character that cannot be seen is written as an escape such as

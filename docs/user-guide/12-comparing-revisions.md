@@ -58,7 +58,17 @@ the choices you made.
 **The choices belong to the selected files.** When you replace or remove a file,
 the panel keeps the choices that the other file uses and drops the rest. Remove
 both files and it starts empty. An error or a visit to the other tab leaves the
-files and the choices as they were. The two tabs do not share a mapping.
+files and the choices as they were. The two tabs do not share their choices.
+
+**Saved mappings work here too** (chapter
+[5](05-column-mapping.md#saving-a-mapping-for-the-next-file)), and the same ones
+as in the other tab. One is offered for each file that it fits:
+
+> “New tool” fits the after file. “Old tool” fits the before file. Apply one to
+> use it.
+
+Apply one after the other, and each file has its own. When the choices for the two
+files differ, **Choices to save** asks which file's you want to save.
 
 ## Reading the result
 
