@@ -187,6 +187,18 @@ async def test_the_table_has_room_for_the_longest_key(tmp_path: Path) -> None:
     assert {name: kind for _, name, kind, *_ in columns}["name_key"] == "VARCHAR(300)"
 
 
+@pytest.mark.parametrize("value", [r'"\ud800"', "NaN"])
+async def test_a_value_that_an_answer_cannot_hold_is_refused_without_it(
+    client: AsyncClient, value: str
+) -> None:
+    body = f'{{"name": "Block C", "mapping": {{"Tag": "asset_tag"}}, "replace": {value}}}'
+    refused = await client.post(ROUTE, content=body, headers={"content-type": "application/json"})
+    assert refused.status_code == 422
+    assert [(error["loc"], set(error)) for error in refused.json()["detail"]] == [
+        (["body", "replace"], {"loc", "msg", "type"})
+    ]
+
+
 @pytest.mark.parametrize("character", ["\x00", "\x07", "\n", "\x7f", "\x85", "\u2028", "\ud800"])
 async def test_a_name_has_no_control_character(client: AsyncClient, character: str) -> None:
     refused = await save(client, f"Block{character}C")

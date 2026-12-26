@@ -334,6 +334,7 @@ async def test_validation_maps_renamed_columns_with_a_partial_mapping(
     ("mapping", "message"),
     [
         ("{not json", "must be a valid JSON object"),
+        ("[" * 100_000 + "]" * 100_000, "must be a valid JSON object"),
         ('{"Voltage V": "volts"}', "'volts' is not a canonical field"),
         (
             '{"Asset Tag": "asset_tag", "Asset Name": "asset_tag"}',

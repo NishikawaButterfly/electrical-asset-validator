@@ -242,6 +242,19 @@ async def test_a_control_character_anywhere_in_the_register_does_not_stop_the_wo
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(("character", "escape"), [("\ufffe", r"\ufffe"), ("\uffff", r"\uffff")])
+async def test_the_workbook_opens_with_a_character_that_xml_does_not_allow(
+    client: AsyncClient, character: str, escape: str
+) -> None:
+    run = await upload(client, register({"asset_tag": f"MTR{character}1"}))
+
+    excel = await client.get(run["download_urls"]["excel"])
+    workbook = load_workbook(BytesIO(excel.content))
+    assert workbook["Issues"]["D2"].value == f"MTR{escape}1"
+    assert workbook["Data"]["A3"].value == f"MTR{escape}1"
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("text", "stored"),
     [

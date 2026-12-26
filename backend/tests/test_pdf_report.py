@@ -90,6 +90,15 @@ def blocks(*suggestions: str, filename: str = "register.csv") -> list[str]:
     return read_pdf(build_pdf_report(validation(*suggestions, filename=filename))).blocks
 
 
+def test_a_text_that_needs_more_than_a_page_goes_on_over_the_next() -> None:
+    """The column of the tag is narrow, so a long one without a space makes a high row."""
+    pages = read_pdf(build_pdf_report(validation("Shorten it.", asset_tag="W" * 500))).pages
+
+    tag = [sum(block.count("W") for block in page if set(block) == {"W", " "}) for page in pages]
+    assert sum(tag) == 500
+    assert sum(letters > 0 for letters in tag) == 2
+
+
 @pytest.mark.parametrize("findings", [0, 1, 150])
 def test_each_page_says_when_the_run_was_made_by_which_version_and_its_number(
     findings: int,
