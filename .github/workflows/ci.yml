@@ -145,6 +145,70 @@ jobs:
             | grep --fixed-strings '<title>Electrical Asset Validator</title>'
           docker rm --force demo
 
+      - name: Bring a PostgreSQL database of 0.1.0 up to date
+        # The file holds the tables of 0.1.0, with a validation and a
+        # comparison. The database is first replaced by its own backup, with
+        # the two commands that README.md gives. Then two containers of the
+        # image start at once: one session holds a table until both wait, so
+        # neither can finish before the other has begun. Without the lock in
+        # the migrations, one of them fails. The columns that 0.1.0 had must
+        # come out as they went in, and the tables of this database and of a
+        # new one must be the ones the models describe. The steps below use
+        # this database.
+        run: |
+          sql() {
+            docker compose exec -T postgres psql --username asset_validator \
+              --set ON_ERROR_STOP=1 --quiet --no-align --tuples-only "$@"
+          }
+          rows() {
+            for table in ${tables}; do
+              sql --command "select to_jsonb(t) from (select ${table#*:} from ${table%%:*}) t"
+            done
+          }
+          docker compose --env-file .env.example up --detach --wait postgres
+          sql < backend/tests/databases/0.1.0-postgresql.sql
+          # One line for each table: its name, a colon and its columns.
+          tables="$(sql --command "select table_name || ':' || string_agg(column_name, ',')
+            from information_schema.columns where table_schema = 'public' group by table_name")"
+          echo "${tables}"
+          rows > "${RUNNER_TEMP}/before.txt"
+          test "$(wc -l < "${RUNNER_TEMP}/before.txt")" -eq 4
+
+          docker compose exec -T postgres pg_dump --username asset_validator asset_validator > backup.sql
+          sql --dbname postgres --command "drop database asset_validator" \
+            --command "create database asset_validator" --command "create database new"
+          docker compose exec -T postgres psql --username asset_validator asset_validator < backup.sql
+
+          sql --command "begin; lock table validation_runs; select pg_sleep(120)" &
+          for start in first second; do
+            docker compose --env-file .env.example run --detach --no-deps --name "${start}" backend
+          done
+          waiting="select count(*) from pg_stat_activity where wait_event_type = 'Lock'"
+          for _ in $(seq 60); do
+            test "$(sql --command "${waiting}")" -eq 2 && break
+            sleep 0.5
+          done
+          test "$(sql --command "${waiting}")" -eq 2
+          sql --command "select pg_terminate_backend(pid) from pg_stat_activity where wait_event = 'PgSleep'"
+          for start in first second; do
+            for _ in $(seq 60); do
+              docker logs "${start}" 2>&1 | grep 'Application startup' > /dev/null && break
+              sleep 0.5
+            done
+            docker logs "${start}" > "${RUNNER_TEMP}/start.txt" 2>&1
+            cat "${RUNNER_TEMP}/start.txt"
+            grep --quiet 'Application startup complete' "${RUNNER_TEMP}/start.txt"
+            test "$(docker inspect --format '{{.RestartCount}}' "${start}")" -eq 0
+          done
+          docker rm --force first second
+
+          rows | diff "${RUNNER_TEMP}/before.txt" -
+          for database in asset_validator new; do
+            docker compose --env-file .env.example run --rm --no-deps -T \
+              --env "EAV_DATABASE_URL=postgresql+psycopg://asset_validator:change-me-for-non-local-use@postgres:5432/${database}" \
+              backend python - < backend/tests/tables.py
+          done
+
       - name: Start the complete stack
         run: docker compose --env-file .env.example up --detach --wait
 
