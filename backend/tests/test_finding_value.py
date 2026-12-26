@@ -14,6 +14,7 @@ from openpyxl import load_workbook
 
 from electrical_asset_validator.models import ValidationIssue, ValidationRun
 from electrical_asset_validator.services import validation as rules
+from electrical_asset_validator.services.finding_value import RULES_WITHOUT_VALUE
 from electrical_asset_validator.services.ingest import CANONICAL_COLUMNS, parse_dataset
 from electrical_asset_validator.services.reports import build_excel_report, build_pdf_report
 
@@ -111,18 +112,18 @@ def test_the_cases_cover_every_rule() -> None:
     assert {rule for rule, _, _ in CASES} == set(re.findall(r'rule="(\w+)"', source))
 
 
-def test_the_page_knows_the_rules_whose_findings_have_no_value() -> None:
-    """The page tells them from the findings of runs made before the value was stored."""
+def test_the_reports_and_the_page_know_the_rules_whose_findings_have_no_value() -> None:
+    """They tell them from the findings of runs made before the value was stored."""
     listed = re.search(
         r"RULES_WITHOUT_VALUE = new Set\(\[(.*?)\]\)",
         ISSUE_TABLE.read_text(encoding="utf-8"),
         flags=re.DOTALL,
     )
 
+    without_value = {rule for rule, _, values in CASES if None in values}
+    assert without_value == RULES_WITHOUT_VALUE
     assert listed is not None
-    assert set(re.findall(r'"(\w+)"', listed[1])) == {
-        rule for rule, _, values in CASES if None in values
-    }
+    assert set(re.findall(r'"(\w+)"', listed[1])) == without_value
 
 
 def test_a_number_of_a_workbook_is_shown_as_the_workbook_stores_it() -> None:

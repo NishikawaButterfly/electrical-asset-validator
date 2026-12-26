@@ -25,6 +25,7 @@ class IssueResponse(BaseModel):
     row: int | None
     asset_tag: str | None
     field: str | None
+    value: str | None
     message: str
     suggestion: str | None
 

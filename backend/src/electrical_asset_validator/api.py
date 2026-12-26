@@ -47,6 +47,7 @@ from .schemas import (
     ValidationResponse,
 )
 from .services.comparison import compare_datasets
+from .services.finding_value import shown_value
 from .services.ingest import (
     CANONICAL_COLUMNS,
     Dataset,
@@ -152,6 +153,7 @@ def _validation_response(
                 row=issue.row_number,
                 asset_tag=issue.asset_tag,
                 field=issue.field,
+                value=issue.value,
                 message=issue.message,
                 suggestion=issue.suggestion,
             )
@@ -289,6 +291,7 @@ def create_validation(
             row_number=finding.row,
             asset_tag=finding.asset_tag,
             field=finding.field,
+            value=shown_value(finding.value),
             message=finding.message,
             suggestion=finding.suggestion,
         )

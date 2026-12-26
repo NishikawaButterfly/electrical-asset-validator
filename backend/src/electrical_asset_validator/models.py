@@ -8,6 +8,7 @@ from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, Stri
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+from .services.finding_value import MAX_VALUE_CHARACTERS
 
 
 def utc_now() -> datetime:
@@ -64,6 +65,9 @@ class ValidationIssue(Base):
     row_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     asset_tag: Mapped[str | None] = mapped_column(Text, nullable=True)
     field: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # What services/finding_value.py makes of the value that the rule rejected.
+    # None if there is none, and for a finding made before it was stored.
+    value: Mapped[str | None] = mapped_column(String(MAX_VALUE_CHARACTERS), nullable=True)
     message: Mapped[str] = mapped_column(Text)
     suggestion: Mapped[str | None] = mapped_column(Text, nullable=True)
 

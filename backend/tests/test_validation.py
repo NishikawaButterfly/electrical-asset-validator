@@ -234,6 +234,7 @@ def test_a_cell_gets_one_warning_whose_suggestion_corrects_it(location: str, mes
             field="location",
             message=message,
             suggestion="Plant Room A",
+            value=location,
         )
     ]
     # One warning costs three points, and three rows can lose thirty.
@@ -330,6 +331,7 @@ def test_values_that_differ_in_other_characters_are_possible_typos(
             field="location",
             message=f"'{single}' may be a typo or naming variant.",
             suggestion=repeated,
+            value=single,
         )
     ]
 
