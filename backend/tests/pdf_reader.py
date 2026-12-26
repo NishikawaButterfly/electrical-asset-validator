@@ -27,10 +27,15 @@ class PdfFont:
 
 @dataclass(frozen=True)
 class PdfText:
-    # One text for each title, paragraph and table cell, its lines joined by a space.
-    blocks: list[str]
+    # For each page, in the order of the page tree, one text for each title,
+    # paragraph, table cell and line of the footer, its lines joined by a space.
+    pages: list[list[str]]
     # The fonts that the pages name, whether or not a text is set in them.
     fonts: list[PdfFont]
+
+    @property
+    def blocks(self) -> list[str]:
+        return [block for page in self.pages for block in page]
 
 
 def _objects(content: bytes) -> dict[int, bytes]:
@@ -89,11 +94,14 @@ def _character(escape: re.Match[bytes]) -> bytes:
 
 def read_pdf(content: bytes) -> PdfText:
     objects = _objects(content)
-    pages = [entry for entry in objects.values() if re.search(rb"/Type /Page\s", entry)]
-    assert pages
+    (tree,) = [entry for entry in objects.values() if b"/Type /Pages" in entry]
+    kids = re.findall(rb"(\d+) 0 R", tree[tree.index(b"/Kids") : tree.index(b"]")])
+    assert kids
     fonts: dict[str, PdfFont] = {}
-    blocks: list[str] = []
-    for page in pages:
+    pages: list[list[str]] = []
+    for page in (objects[int(kid)] for kid in kids):
+        blocks: list[str] = []
+        pages.append(blocks)
         shared = _reference(page, b"Font")
         assert shared is not None
         for name, number in re.findall(rb"/(\S+) (\d+) 0 R", objects[shared]):
@@ -116,4 +124,4 @@ def read_pdf(content: bytes) -> PdfText:
                 assert font is not None
                 codes = ESCAPE.sub(_character, string)
                 text += "".join(font.characters.get(code, "\0") for code in codes)
-    return PdfText(blocks=blocks, fonts=list(fonts.values()))
+    return PdfText(pages=pages, fonts=list(fonts.values()))

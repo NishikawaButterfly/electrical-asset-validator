@@ -9,10 +9,11 @@ import sys
 import tomllib
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 from time import sleep
+from typing import Any
 
 import pytest
 from httpx import AsyncClient
@@ -48,13 +49,17 @@ NAMES = {
 
 
 def validation(
-    *suggestions: str, filename: str = "register.csv", asset_tag: str = "PNL-A"
+    *suggestions: str,
+    filename: str = "register.csv",
+    asset_tag: str = "PNL-A",
+    created_at: datetime = datetime(2026, 1, 1, tzinfo=UTC),
+    **stored: Any,
 ) -> ValidationRun:
     """Return a stored run with one finding for each suggestion."""
     return ValidationRun(
         id="0a0b7205-fa0b-44be-b575-9bcb44fb51af",
         filename=filename,
-        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        created_at=created_at,
         quality_score=100,
         total_rows=1,
         valid_rows=1,
@@ -77,11 +82,90 @@ def validation(
             )
             for number, suggestion in enumerate(suggestions, start=2)
         ],
+        **stored,
     )
 
 
 def blocks(*suggestions: str, filename: str = "register.csv") -> list[str]:
     return read_pdf(build_pdf_report(validation(*suggestions, filename=filename))).blocks
+
+
+@pytest.mark.parametrize("findings", [0, 1, 150])
+def test_each_page_says_when_the_run_was_made_by_which_version_and_its_number(
+    findings: int,
+) -> None:
+    rooms = [f"Room {number}" for number in range(findings)]
+    run = validation(
+        *rooms, created_at=datetime(2026, 12, 26, 14, 5, 59, tzinfo=UTC), software_version="0.1.9"
+    )
+
+    pages = read_pdf(build_pdf_report(run)).pages
+
+    assert len(pages) > 2 if findings == 150 else len(pages) == 1
+    assert [page[-2:] for page in pages] == [
+        ["Run at 2026-12-26 14:05 UTC, software version 0.1.9", f"Page {number} of {len(pages)}"]
+        for number in range(1, len(pages) + 1)
+    ]
+    assert [block for page in pages for block in page if block.startswith("Room ")] == rooms
+
+
+@pytest.mark.parametrize(
+    "created_at",
+    [
+        # SQLite gives the time back without its zone.
+        datetime(2026, 12, 31, 20, 35),
+        datetime(2027, 1, 1, 2, 5, tzinfo=timezone(timedelta(hours=5, minutes=30))),
+    ],
+)
+def test_the_time_of_the_run_is_in_utc(created_at: datetime) -> None:
+    report = build_pdf_report(validation(created_at=created_at, software_version="0.1.9"))
+
+    assert "Run at 2026-12-31 20:35 UTC, software version 0.1.9" in read_pdf(report).blocks
+    assert b"/CreationDate (D:20261231203500+00'00')" in report
+
+
+def test_a_run_without_a_version_says_that_it_is_not_recorded() -> None:
+    run = validation()
+
+    assert "Run at 2026-01-01 00:00 UTC, software version not recorded" in blocks()
+    summary = load_workbook(BytesIO(build_excel_report(run)))["Summary"]
+    assert ("Software version", "not recorded") in list(summary.values)
+
+
+def test_the_pdf_of_a_run_does_not_depend_on_when_it_is_exported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = validation("Main panel")
+    reports = []
+    for moment in (datetime(2026, 1, 2, tzinfo=UTC), datetime(2027, 7, 3, tzinfo=UTC)):
+        monkeypatch.setattr("time.time", moment.timestamp)
+        reports.append(build_pdf_report(run))
+
+    assert reports[0] == reports[1]
+
+
+@pytest.mark.anyio
+async def test_every_export_names_the_version_that_made_the_run(
+    client: AsyncClient, clean_csv: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as earlier:
+        earlier.setattr("electrical_asset_validator.api.__version__", "0.1.9", raising=False)
+        upload = {"file": ("register.csv", clean_csv, "text/csv")}
+        created = (await client.post("/api/v1/validations", files=upload)).json()
+
+    detail = (await client.get(f"/api/v1/validations/{created['id']}")).json()
+    (listed,) = (await client.get("/api/v1/validations")).json()
+    pdf = await client.get(created["download_urls"]["pdf"])
+    xlsx = await client.get(created["download_urls"]["excel"])
+    sheet = load_workbook(BytesIO(xlsx.content))["Summary"]
+    summary = {metric: value for metric, value in sheet.values}
+
+    stated = [answer.get("software_version") for answer in (created, detail, listed)]
+    assert stated == ["0.1.9"] * 3
+    assert summary["Software version"] == "0.1.9"
+    assert summary["Created at"] == created["created_at"]
+    time = datetime.fromisoformat(created["created_at"]).strftime("%Y-%m-%d %H:%M UTC")
+    assert f"Run at {time}, software version 0.1.9" in read_pdf(pdf.content).blocks
 
 
 @pytest.mark.anyio
