@@ -26,13 +26,13 @@ family in row order:
 
 1. File-level findings — missing and unexpected columns.
 2. Per-row rules — required fields, tag format and length, ratings, status,
-   whitespace.
+   repeated whitespace in a name.
 3. Duplicate tags.
 4. Supply references — missing, unknown, invalid, location mismatch, circuit
    format.
 5. Duplicate circuits.
-6. Naming consistency and possible typos, then a notice if some values were not
-   checked for typos.
+6. Naming consistency, with repeated whitespace in a type or a location, and
+   possible typos, then a notice if some values were not checked for typos.
 7. The truncation notice, if there is one.
 
 For `invalid-register.csv` that produces this order, and row 12 comes before rows

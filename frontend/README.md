@@ -33,7 +33,8 @@ npm run build
 - `POST /api/v1/validations` with multipart field `file`
 - `GET /api/v1/validations`
 - `GET /api/v1/validations/{id}`
-- `POST /api/v1/comparisons` with `before_file` and `after_file`
+- `POST /api/v1/comparisons` with `before_file` and `after_file`, and
+  `before_mapping` and `after_mapping` when columns are mapped
 - `GET /api/v1/validations/{id}/report.xlsx`
 - `GET /api/v1/validations/{id}/report.pdf`
 

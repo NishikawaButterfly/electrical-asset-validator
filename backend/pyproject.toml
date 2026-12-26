@@ -22,17 +22,17 @@ dependencies = [
   "alembic>=1.16,<2",
   "fastapi>=0.115,<1",
   "openpyxl>=3.1,<4",
-  # Pillow is not imported here: reportlab requires it, and openpyxl uses it
-  # to open images embedded in an uploaded workbook's chartsheets, even in
-  # read-only mode. Every release before 13.0.0 has published security
-  # advisories, so the floor is declared directly. No upper bound, unlike
-  # the requirements around it: nothing here calls Pillow's API, so a cap
-  # could only hold back a later security release.
+  # Only the tests import Pillow; reportlab requires it. No picture of an
+  # uploaded workbook is opened, but every release before 13.0.0 has
+  # published security advisories, so the floor is declared directly. No
+  # upper bound, unlike the requirements around it: the application does
+  # not call Pillow's API, so a cap could only hold back a later security
+  # release.
   "pillow>=13.0.0",
   "psycopg[binary]>=3.2,<4",
   "pydantic-settings>=2.6,<3",
   "python-multipart>=0.0.12,<1",
-  "reportlab>=4.2,<5",
+  "reportlab>=4.2,<6",
   "sqlalchemy>=2.0,<3",
   "uvicorn[standard]>=0.30,<1",
 ]

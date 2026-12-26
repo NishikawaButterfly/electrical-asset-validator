@@ -341,9 +341,9 @@ Remove repeated whitespace from 'location'.
 ```
 
 **A minority spelling of a value used elsewhere in the file.** Applies to
-`asset_type` and `location`. The software collects every spelling that differs
-only in case or spacing, picks the most frequent as preferred, and flags the
-others:
+`asset_type` and `location`. The software sets repeated spaces aside, collects
+every spelling that differs only in case, picks the most frequent as preferred,
+and flags the others:
 
 ```
 Use a consistent spelling for 'asset_type'.      suggestion: motor
@@ -362,11 +362,11 @@ spreadsheet and cause exactly the same problem.
 already uses. Do it in the source register rather than the export, or it will
 come back next revision.
 
-**One quirk to expect.** A value with repeated whitespace usually produces
-**two** warnings on the same field: one to remove the whitespace, and one saying
-the spelling is inconsistent, both with the same suggestion. `Plant  Room  A` on
-one row produced both. It costs six penalty points instead of three, and fixing
-the whitespace clears both.
+**One `NAMING_NORMALIZATION` warning for each cell.** A value can have repeated
+whitespace and be a minority spelling too, such as `plant  room  a` among rows of
+`Plant Room A`. It gets the warning about the spelling alone, and its suggestion
+corrects both. A possible typo in the same cell is a warning of its own: see
+[`POSSIBLE_TYPO`](#11-possible_typo).
 
 ---
 

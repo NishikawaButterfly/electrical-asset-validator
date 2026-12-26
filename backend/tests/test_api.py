@@ -6,7 +6,7 @@ from datetime import timedelta
 from io import BytesIO
 
 import pytest
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from openpyxl import load_workbook
 
 from electrical_asset_validator.services.ingest import (
@@ -392,6 +392,131 @@ async def test_comparison_applies_one_mapping_to_both_files(
             "changes": [{"field": "power_kw", "before": 15, "after": 20}],
         }
     ]
+
+
+def _renamed_tag(rows: list[dict[str, object]], header: bytes) -> bytes:
+    return csv_bytes(rows).replace(b"asset_tag", header, 1)
+
+
+async def _compare(
+    client: AsyncClient,
+    before: bytes,
+    after: bytes,
+    fields: dict[str, str],
+) -> Response:
+    return await client.post(
+        "/api/v1/comparisons",
+        files={
+            "before_file": ("before.csv", before, "text/csv"),
+            "after_file": ("after.csv", after, "text/csv"),
+        },
+        data=fields,
+    )
+
+
+@pytest.mark.parametrize(
+    ("before_header", "after_header", "fields"),
+    [
+        (
+            b"Equipment ID",
+            b"Tag",
+            {
+                "before_mapping": '{"Equipment ID": "asset_tag"}',
+                "after_mapping": '{"Tag": "asset_tag"}',
+            },
+        ),
+        (b"Equipment ID", b"asset_tag", {"before_mapping": '{"Equipment ID": "asset_tag"}'}),
+        (b"asset_tag", b"Tag", {"after_mapping": '{"Tag": "asset_tag"}'}),
+    ],
+    ids=["both files", "before file", "after file"],
+)
+async def test_comparison_maps_each_file_on_its_own(
+    client: AsyncClient,
+    clean_rows: list[dict[str, object]],
+    before_header: bytes,
+    after_header: bytes,
+    fields: dict[str, str],
+) -> None:
+    response = await _compare(
+        client,
+        _renamed_tag(clean_rows, before_header),
+        _renamed_tag(clean_rows, after_header),
+        fields,
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["summary"] == {
+        "added": 0,
+        "removed": 0,
+        "changed": 0,
+        "unchanged": 2,
+    }
+
+
+@pytest.mark.parametrize(
+    ("before_header", "after_header", "fields", "message"),
+    [
+        (
+            b"Tag",
+            b"asset_tag",
+            {"mapping": '{"Tag": "asset_tag"}'},
+            "After file: Mapped source headers are not present in the file: tag.",
+        ),
+        (
+            b"asset_tag",
+            b"Tag",
+            {"mapping": '{"Tag": "asset_tag"}'},
+            "Before file: Mapped source headers are not present in the file: tag.",
+        ),
+        (
+            b"Tag",
+            b"Tag",
+            {"before_mapping": '{"Tag": "asset_tag"}', "after_mapping": '{"Tag": "location"}'},
+            "After file: Applying the mapping produces duplicate columns: location.",
+        ),
+        (
+            b"Tag",
+            b"asset_tag",
+            {"before_mapping": "{not json"},
+            "Before file: The column mapping must be a valid JSON object of source headers "
+            "to canonical fields.",
+        ),
+    ],
+)
+async def test_comparison_mapping_errors_name_the_file(  # noqa: PLR0913, PLR0917 -- one parameter for each column of the table
+    client: AsyncClient,
+    clean_rows: list[dict[str, object]],
+    before_header: bytes,
+    after_header: bytes,
+    fields: dict[str, str],
+    message: str,
+) -> None:
+    response = await _compare(
+        client,
+        _renamed_tag(clean_rows, before_header),
+        _renamed_tag(clean_rows, after_header),
+        fields,
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == message
+
+
+@pytest.mark.parametrize("field", ["before_mapping", "after_mapping"])
+async def test_comparison_refuses_a_shared_mapping_next_to_one_for_a_file(
+    client: AsyncClient,
+    clean_rows: list[dict[str, object]],
+    field: str,
+) -> None:
+    content = _renamed_tag(clean_rows, b"Tag")
+    mapping = '{"Tag": "asset_tag"}'
+
+    response = await _compare(client, content, content, {"mapping": mapping, field: mapping})
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == (
+        "Send mapping for both files, or before_mapping and after_mapping, not both kinds."
+    )
 
 
 async def test_invalid_uploads_and_missing_records_return_clear_errors(

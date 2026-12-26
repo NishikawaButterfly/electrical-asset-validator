@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- The Compare tab maps unrecognized columns, as the validation tab does.
+  `POST /api/v1/comparisons` takes a mapping for each file in `before_mapping`
+  and `after_mapping` (#28).
+- A user manual in `docs/user-guide` (#26).
+
+### Changed
+
+- Registers are read without pandas. A CSV file of 50,000 rows is read in less
+  than half the time, and the images no longer hold pandas and numpy (#76).
+- The images install the versions that `backend/uv.lock` pins, checked by hash.
+  They used to resolve them on the day of the build (#46).
+- Of a workbook, only the parts that hold the register are opened. Pictures,
+  charts, macros and links are not (#40).
+- Pillow 13 or later is required, the first release past its known
+  advisories (#39).
+- The package metadata declares the license as the SPDX expression `MIT`
+  (PEP 639). Building from source needs setuptools 77 or later (#41).
+
+### Fixed
+
+- A formula cell is read as the result that the workbook stores for it. It was
+  read as the text of the formula (#27).
+- A formula with an empty result is a blank cell. The upload was refused (#74).
+- The first sheet is read to its last cell, or refused. When the workbook stated
+  a wrong size for the sheet, rows were left out without a word (#71).
+- A workbook without its first sheet is refused. The next one was read in its
+  place (#40).
+- A damaged sheet is refused with a message, and a duration or a number too large
+  for a float is a finding. They ended in a server error (#72).
+- The search for typos no longer takes one numbered room for a misspelling of
+  another, and it is bounded: a register of 2,000 rows could take 17
+  seconds (#67).
+- A cell with repeated whitespace gets one warning instead of two (#33).
+
+## [0.2.0] - 2026-08-11
+
+### Added
+
+- A run belongs to the browser session that made it. No other session can list,
+  read or download it (#20).
+- `EAV_DEMO_RETENTION_MINUTES` deletes runs after that many minutes (#20).
+- `EAV_API_TOKENS` asks for a bearer token on every data route, and a run belongs
+  to the token that made it (#23).
+
+## [0.1.0] - 2026-08-01
+
+First tagged release.
+
+### Added
+
+- Checks of a CSV or XLSX asset register against a contract of nine columns, with
+  a quality score.
+- A panel that maps other column names to those nine (#7).
+- Comparison of two revisions by asset tag.
+- XLSX and PDF reports.
+- An image that serves the page and the API together (#4), a public demo with
+  fictional data (#6), and a case study (#8).
+
+[Unreleased]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/releases/tag/v0.1.0

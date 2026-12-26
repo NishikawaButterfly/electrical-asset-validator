@@ -59,10 +59,10 @@ sequenceDiagram
 ```
 
 A comparison follows the same boundary but sends `before_file` and
-`after_file`. The service verifies the canonical schema and stable identity
-requirements before matching rows by `asset_tag` and computing field-level
-differences. Run full validation separately when a revision contains blocking
-data-quality failures.
+`after_file`, with a column mapping for each file when its headers need one. The
+service verifies the canonical schema and stable identity requirements before
+matching rows by `asset_tag` and computing field-level differences. Run full
+validation separately when a revision contains blocking data-quality failures.
 
 ## Component boundaries
 
@@ -110,8 +110,8 @@ control, and encryption remain deployment responsibilities.
 
 CSV is transparent and diffable, while XLSX is common in engineering handovers.
 Both formats enter the same narrow column contract and rule engine so results
-remain predictable. Configurable column mapping and complex multi-sheet
-workflows are deferred.
+remain predictable. A column mapping renames headers before the contract is
+checked, and is not stored. Complex multi-sheet workflows are deferred.
 
 ### Stable tags as identity
 
@@ -128,14 +128,16 @@ results or generated reports. Rule identifiers are stable integration points.
 
 Uploads are processed within the request lifecycle, with synchronous endpoints
 run by FastAPI in worker threads so reading a file, report building, and
-SQLAlchemy do not block the event loop. A pre-parse ASGI byte counter bounds multipart
-spooling, including chunked uploads. The default 10 MiB per-file limit is
-reinforced by row, column, source-row-extent, cell-length, expanded-XLSX,
-archive-entry, and compression-ratio limits. Returned validation finding
-details and accepted comparison details are capped at 10,000; validation
-metrics continue to reflect every detected finding. The search for typos makes
-at most 250,000 comparisons. A job queue and object storage are roadmap items
-for larger registers.
+SQLAlchemy do not block the event loop. A pre-parse ASGI byte counter bounds
+multipart spooling, including chunked uploads. The default 10 MiB per-file
+limit is reinforced by row, column, source-row-extent, cell-length,
+expanded-XLSX, archive-entry, and compression-ratio limits. Of a workbook, only
+the parts that its first worksheet is read with are opened, so a picture in an
+upload never reaches an image library. Returned validation finding details and
+accepted comparison details are capped at 10,000; validation metrics continue
+to reflect every detected finding. The search for typos makes at most 250,000
+comparisons. A job queue and object storage are roadmap items for larger
+registers.
 
 ### Same-origin production API
 
