@@ -160,7 +160,8 @@ see chapter [15](15-xlsx-report.md).
   register and whose second and third sheets held notes and a legend validated
   as the two rows on sheet one; nothing on the other sheets was read, reported,
   or complained about. If your register is on sheet 3, move it to the front or
-  save that sheet as CSV.
+  save that sheet as CSV. The other parts of the file stay closed too: its
+  pictures, charts, macros and links to other workbooks are not opened.
 
 - **Formulas are read as their result.** A workbook whose `voltage_v` held
   `=200*2` and whose `power_kw` held `=11*2` validated as `400` and `22`, with a

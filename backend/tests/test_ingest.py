@@ -6,10 +6,14 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from io import BytesIO
 from typing import Any
+from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.chart import BarChart
+from openpyxl.drawing.image import Image as Picture
 from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH
+from PIL import Image
 
 from electrical_asset_validator.services import ingest
 from electrical_asset_validator.services.ingest import (
@@ -102,6 +106,97 @@ def test_a_single_uncalculated_formula_is_named_by_its_cell() -> None:
     assert str(excinfo.value).startswith(
         "The XLSX workbook has a formula in cell H3 with no stored result."
     )
+
+
+def _with_pictures(chart_at: int) -> bytes:
+    """A register, a sheet of notes and a chart sheet, and a picture on each of those two."""
+    picture = BytesIO()
+    Image.new("RGB", (2, 2)).save(picture, "PNG")
+    workbook = load_workbook(BytesIO(xlsx_bytes([PANEL, MOTOR])))
+    notes = workbook.create_sheet("Notes")
+    notes.append(["Not a register"])
+    notes.add_image(Picture(picture), "B2")
+    workbook.create_chartsheet("Chart", chart_at).add_chart(BarChart())
+    output = BytesIO()
+    workbook.save(output)
+    # openpyxl puts no picture on a chart sheet, so the chart sheet gets the drawing of the notes.
+    drawing_of_chart = "xl/chartsheets/_rels/sheet1.xml.rels"
+    return edit_parts(
+        output.getvalue(),
+        {drawing_of_chart: lambda rels: rels.replace("drawing2.xml", "drawing1.xml")},
+    )
+
+
+@pytest.mark.parametrize("chart_at", [0, 2])
+def test_no_picture_in_a_workbook_is_opened(
+    chart_at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = _with_pictures(chart_at)
+    opened: list[object] = []
+    monkeypatch.setattr(Image, "open", lambda *args, **_: opened.append(args))
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    assert opened == []
+    assert dataset == parse_dataset("assets.xlsx", xlsx_bytes([PANEL, MOTOR]))
+
+
+def test_only_the_parts_that_hold_the_register_are_opened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """openpyxl writes each text into its sheet, so no list of shared texts is among them."""
+    content = _with_pictures(chart_at=2)
+    opened: set[str] = set()
+    open_part = ZipFile.open
+
+    def note_and_open(archive: ZipFile, part: str, *args: Any, **kwargs: Any) -> Any:
+        opened.add(part)
+        return open_part(archive, part, *args, **kwargs)
+
+    monkeypatch.setattr(ZipFile, "open", note_and_open)
+
+    parse_dataset("assets.xlsx", content)
+
+    assert opened == {
+        "[Content_Types].xml",
+        "xl/_rels/workbook.xml.rels",
+        "xl/styles.xml",
+        "xl/workbook.xml",
+        "xl/worksheets/sheet1.xml",
+    }
+
+
+@pytest.mark.parametrize(
+    ("part", "old", "new"),
+    [
+        # The first sheet names a part that is not in the file.
+        ("xl/_rels/workbook.xml.rels", "worksheets/sheet1.xml", "worksheets/gone.xml"),
+        # It names no part.
+        ("xl/workbook.xml", ' r:id="rId1"', ""),
+    ],
+)
+def test_a_later_sheet_is_not_read_in_place_of_a_first_one_that_is_missing(
+    part: str, old: str, new: str
+) -> None:
+    def lose_the_first_sheet(xml: str) -> str:
+        assert xml.count(old) == 1, f"{old} occurs {xml.count(old)} times"
+        return xml.replace(old, new)
+
+    content = edit_parts(_with_pictures(chart_at=2), {part: lose_the_first_sheet})
+
+    with pytest.raises(DatasetError, match="could not be read"):
+        parse_dataset("assets.xlsx", content)
+
+
+def test_a_workbook_with_no_worksheet_is_refused() -> None:
+    workbook = Workbook()
+    workbook.remove(workbook.worksheets[0])
+    workbook.create_chartsheet("Chart").add_chart(BarChart())
+    output = BytesIO()
+    workbook.save(output)
+
+    with pytest.raises(DatasetError, match="does not contain a worksheet"):
+        parse_dataset("assets.xlsx", output.getvalue())
 
 
 def test_text_that_merely_looks_like_a_formula_is_left_alone() -> None:

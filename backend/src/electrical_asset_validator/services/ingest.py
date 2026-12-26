@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any, cast
 from zipfile import BadZipFile, ZipFile
 
-from openpyxl import Workbook, load_workbook
+from openpyxl.reader.excel import ExcelReader
+from openpyxl.styles.stylesheet import apply_stylesheet
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet._reader import FORMULA_TAG, VALUE_TAG, WorkSheetParser
 
@@ -181,16 +182,29 @@ def _preflight_xlsx(content: bytes) -> None:
         raise DatasetError("The XLSX workbook has an unsafe compression ratio.")
 
 
-def _load_xlsx(content: bytes) -> Workbook:
+def _open_xlsx(content: bytes) -> tuple[ExcelReader, str]:
+    """Open what the first worksheet of a workbook is read with, and say which part it is.
+
+    openpyxl's own ``load_workbook`` opens more, also when it is told to read
+    values only: the properties of the file, its theme, every other sheet, and
+    the pictures on a chart sheet, which it hands to Pillow. An upload can come
+    from anyone, so the parts that hold nothing of the register stay closed.
+    """
     try:
-        return load_workbook(
-            BytesIO(content),
-            read_only=True,
-            data_only=True,
-            keep_links=False,
-        )
+        workbook = ExcelReader(BytesIO(content), data_only=True, keep_links=False)
+        workbook.read_manifest()
+        workbook.read_strings()
+        workbook.read_workbook()
+        apply_stylesheet(workbook.archive, workbook.wb)
+        book = cast("Any", workbook.parser)
+        for sheet in book.sheets:
+            # The parser's own find_sheets() passes over a sheet that names no part.
+            part = book.rels[sheet.id]
+            if "chartsheet" not in part.Type:
+                return workbook, part.target
     except Exception as exc:
         raise DatasetError(UNREADABLE_WORKBOOK) from exc
+    raise DatasetError("The XLSX workbook does not contain a worksheet.")
 
 
 class _SheetParser(WorkSheetParser):
@@ -209,7 +223,9 @@ class _SheetParser(WorkSheetParser):
         return cell
 
 
-def _first_sheet_rows(workbook: Workbook) -> Iterator[tuple[int, dict[int, dict[str, Any]]]]:
+def _sheet_rows(
+    workbook: ExcelReader, sheet: str
+) -> Iterator[tuple[int, dict[int, dict[str, Any]]]]:
     """Yield each row of the first worksheet that has cells: its number, and its cells by column.
 
     openpyxl's own ``iter_rows`` leaves out cells without a word: those beyond
@@ -218,15 +234,14 @@ def _first_sheet_rows(workbook: Workbook) -> Iterator[tuple[int, dict[int, dict[
     from its parser instead, and a sheet is read whole or refused. Loading a
     workbook does not read its sheets, so a damaged one shows only here.
     """
-    book = cast("Any", workbook)
-    sheet = book.worksheets[0]
+    book = cast("Any", workbook.wb)
     row_before = 0
     try:
-        with sheet._get_source() as source:
+        with workbook.archive.open(sheet) as source:
             parser = _SheetParser(
                 source,
-                sheet._shared_strings,
-                data_only=book.data_only,
+                workbook.shared_strings,
+                data_only=workbook.data_only,
                 epoch=book.epoch,
                 date_formats=book._date_formats,
                 timedelta_formats=book._timedelta_formats,
@@ -299,11 +314,9 @@ def _read_xlsx(content: bytes) -> tuple[list[Any], list[list[Any]], list[int]]:
     so the file is refused once instead, as a fact about the upload.
     """
     _preflight_xlsx(content)
-    workbook = _load_xlsx(content)
-    try:
-        if not workbook.worksheets:
-            raise DatasetError("The XLSX workbook does not contain a worksheet.")
-        iterator = _first_sheet_rows(workbook)
+    workbook, sheet = _open_xlsx(content)
+    with workbook.archive:
+        iterator = _sheet_rows(workbook, sheet)
         first_row, header_cells = next(iterator, (None, {}))
         header_values = _row_values(header_cells)
         while header_values and clean_scalar(header_values[-1]) is None:
@@ -332,8 +345,6 @@ def _read_xlsx(content: bytes) -> tuple[list[Any], list[list[Any]], list[int]]:
             row_numbers.append(source_row)
             if len(rows) > MAX_ROWS:
                 raise DatasetError(f"Files may contain no more than {MAX_ROWS:,} data rows.")
-    finally:
-        workbook.close()
 
     if uncalculated:
         raise DatasetError(_uncalculated_message(uncalculated))
