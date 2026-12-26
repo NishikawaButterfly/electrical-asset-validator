@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, cast
 from zipfile import BadZipFile, ZipFile
 
-import pandas as pd
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet._reader import FORMULA_TAG, VALUE_TAG, WorkSheetParser
@@ -75,16 +74,9 @@ def normalize_header(value: object) -> str:
 def clean_scalar(value: Any) -> Any | None:
     if value is None:
         return None
-    try:
-        if bool(pd.isna(value)):
-            return None
-    except (TypeError, ValueError):
-        pass
     if isinstance(value, str):
         cleaned = value.strip()
         return cleaned or None
-    if hasattr(value, "item"):
-        value = value.item()
     if isinstance(value, float) and value.is_integer():
         return int(value)
     if hasattr(value, "isoformat") and not isinstance(value, (int, float, bool)):
@@ -386,14 +378,14 @@ def _build_dataset(
             joined = ", ".join(mapped_duplicates)
             raise MappingError(f"Applying the mapping produces duplicate columns: {joined}.")
 
-    frame = pd.DataFrame(rows, columns=normalized_columns, dtype=object)
     present_columns = set(normalized_columns) & set(CANONICAL_COLUMNS)
     unexpected_columns = [
         column for column in normalized_columns if column not in CANONICAL_COLUMNS
     ]
 
     records: list[dict[str, Any]] = []
-    for raw_record in frame.to_dict(orient="records"):
+    for row in rows:
+        raw_record = dict(zip(normalized_columns, row, strict=True))
         record: dict[str, Any] = {}
         for column in CANONICAL_COLUMNS:
             value = clean_scalar(raw_record.get(column))
