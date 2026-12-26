@@ -4,6 +4,16 @@ import { Icon } from "./Icons";
 
 const PAGE_SIZE = 15;
 type SeverityFilter = "all" | IssueSeverity;
+// The findings of these rules are about a value that is missing or about the
+// whole file. The backend has the same list in services/finding_value.py.
+const RULES_WITHOUT_VALUE = new Set([
+  "MISSING_COLUMN",
+  "REQUIRED_FIELD",
+  "MISSING_PANEL_REFERENCE",
+  "MISSING_CIRCUIT_REFERENCE",
+  "TYPO_CHECK_INCOMPLETE",
+  "FINDING_LIMIT_REACHED",
+]);
 
 interface IssueTableProps {
   issueCount: number;
@@ -18,6 +28,7 @@ function includesSearch(issue: ValidationIssue, search: string): boolean {
     issue.row,
     issue.asset_tag,
     issue.field,
+    issue.value,
     issue.message,
     issue.suggestion,
   ]
@@ -26,6 +37,17 @@ function includesSearch(issue: ValidationIssue, search: string): boolean {
     .toLowerCase();
 
   return searchable.includes(search);
+}
+
+function IssueValue({ issue }: { issue: ValidationIssue }) {
+  if (issue.value !== null) {
+    return <span className="issue-value">{issue.value}</span>;
+  }
+  return (
+    <em className="issue-value--missing">
+      {RULES_WITHOUT_VALUE.has(issue.rule) ? "no value" : "not recorded"}
+    </em>
+  );
 }
 
 export function IssueTable({
@@ -121,6 +143,7 @@ export function IssueTable({
                   <th>Rule</th>
                   <th>Row</th>
                   <th>Asset</th>
+                  <th>Value</th>
                   <th>Message</th>
                   <th>Suggestion</th>
                 </tr>
@@ -149,6 +172,9 @@ export function IssueTable({
                       ) : (
                         "—"
                       )}
+                    </td>
+                    <td className="value-cell">
+                      <IssueValue issue={issue} />
                     </td>
                     <td className="message-cell">{issue.message}</td>
                     <td className="suggestion-cell">

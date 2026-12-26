@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from functools import partial
 from io import BytesIO
@@ -7,6 +8,7 @@ from typing import Any, cast
 from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
@@ -24,17 +26,22 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..models import ValidationRun
+from ..models import ValidationIssue, ValidationRun
+from .finding_value import escaped, missing_value
 from .ingest import CANONICAL_COLUMNS
 from .pdf_text import BOLD, REGULAR, REPLACEMENT, compose, printed
 
 HEADER_FILL = PatternFill("solid", fgColor="123B5D")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
+# Tells what a report says from what a register says.
+REMARK_COLOR = "5F6E7A"
+REMARK_FONT = Font(color=REMARK_COLOR, italic=True)
 MAX_PDF_TEXT_CHARACTERS = 500
 PDF_MARGIN = 12 * mm
 # reportlab keeps this distance between the margin and the text.
 PDF_PADDING = 6
 VERSION_NOT_RECORDED = "not recorded"
+NO_BREAK_SPACE = "\N{NO-BREAK SPACE}"
 PDF_REPLACEMENT_NOTE = (
     f"This PDF cannot show some characters of the register and prints {REPLACEMENT} "
     "in their place; the XLSX report preserves the accepted source values."
@@ -49,8 +56,15 @@ def _utc_isoformat(value: datetime) -> str:
     return _utc(value).isoformat().replace("+00:00", "Z")
 
 
-def _append_excel_row(sheet: Worksheet, values: list[Any] | tuple[Any, ...]) -> None:
-    row_values = list(values)
+def _append_excel_row(sheet: Worksheet, values: list[Any] | tuple[Any, ...]) -> int:
+    """Append a row and return its number."""
+    # The workbook format cannot hold these characters, and openpyxl refuses them.
+    row_values = [
+        ILLEGAL_CHARACTERS_RE.sub(lambda found: escaped(found[0]), value)
+        if isinstance(value, str)
+        else value
+        for value in values
+    ]
     sheet.append(row_values)
     row_number = sheet.max_row
     for column_number, value in enumerate(row_values, start=1):
@@ -62,6 +76,7 @@ def _append_excel_row(sheet: Worksheet, values: list[Any] | tuple[Any, ...]) -> 
         # cell limit for the longest accepted value and silently lose data.
         cell.data_type = "s"
         cell.quotePrefix = True
+    return row_number
 
 
 def _style_sheet(sheet: Worksheet) -> None:
@@ -106,20 +121,11 @@ def build_excel_report(validation: ValidationRun) -> bytes:
     _style_sheet(summary)
 
     issues = workbook.create_sheet("Issues")
-    _append_excel_row(
-        issues,
-        [
-            "severity",
-            "rule",
-            "row",
-            "asset_tag",
-            "field",
-            "message",
-            "suggestion",
-        ],
-    )
+    # The value is last, so that the other columns stay where they were.
+    columns = ["severity", "rule", "row", "asset_tag", "field", "message", "suggestion", "value"]
+    _append_excel_row(issues, columns)
     for issue in validation.issues:
-        _append_excel_row(
+        row_number = _append_excel_row(
             issues,
             [
                 issue.severity,
@@ -129,8 +135,11 @@ def build_excel_report(validation: ValidationRun) -> bytes:
                 issue.field,
                 issue.message,
                 issue.suggestion,
+                missing_value(issue.rule) if issue.value is None else issue.value,
             ],
         )
+        if issue.value is None:
+            issues.cell(row=row_number, column=len(columns)).font = REMARK_FONT
     _style_sheet(issues)
 
     data = workbook.create_sheet("Data")
@@ -161,6 +170,15 @@ class _PdfText:
         if shown.count(REPLACEMENT) > text.count(REPLACEMENT):
             self.complete = False
         return escape(shown)
+
+
+def _pdf_value(issue: ValidationIssue, pdf_text: _PdfText) -> str:
+    if issue.value is None:
+        return f'<font color="#{REMARK_COLOR}">{missing_value(issue.rule)}</font>'
+    # reportlab joins repeated spaces, which can be what the finding is about.
+    return re.sub(
+        " {2,}", lambda run: " " + NO_BREAK_SPACE * (len(run[0]) - 1), pdf_text(issue.value)
+    )
 
 
 class _ReportCanvas(Canvas):
@@ -263,7 +281,7 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
     story.append(Spacer(1, 2 * mm))
     if validation.issues:
         issue_data: list[list[Any]] = [
-            ["Severity", "Rule", "Row", "Asset tag", "Field", "Message", "Suggestion"]
+            ["Severity", "Rule", "Row", "Asset tag", "Field", "Value", "Message", "Suggestion"]
         ]
         for issue in validation.issues:
             issue_data.append(
@@ -273,6 +291,7 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
                     Paragraph(pdf_text(issue.row_number), body),
                     Paragraph(pdf_text(issue.asset_tag), body),
                     Paragraph(pdf_text(issue.field), body),
+                    Paragraph(_pdf_value(issue, pdf_text), body),
                     Paragraph(pdf_text(issue.message), body),
                     Paragraph(pdf_text(issue.suggestion), body),
                 ]
@@ -280,7 +299,7 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
         issue_table = Table(
             issue_data,
             repeatRows=1,
-            colWidths=[18 * mm, 35 * mm, 12 * mm, 24 * mm, 24 * mm, 95 * mm, 50 * mm],
+            colWidths=[width * mm for width in (17, 36, 12, 24, 24, 35, 86, 34)],
         )
         issue_table.setStyle(_table_style())
         story.append(issue_table)

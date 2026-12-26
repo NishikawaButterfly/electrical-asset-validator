@@ -155,6 +155,19 @@ async def reports(client: AsyncClient, run: dict[str, Any]) -> tuple[Any, list[s
     return load_workbook(BytesIO(excel.content))["Issues"], read_pdf(pdf.content).blocks
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "content",
+    [register({"asset_tag": "M" * 490}), register({}, extra="m" * 400)],
+    ids=["asset tag", "heading"],
+)
+async def test_the_value_leaves_room_for_a_long_word_in_the_other_columns(
+    client: AsyncClient, content: bytes
+) -> None:
+    """A row that is higher than the page stops the PDF."""
+    await reports(client, await upload(client, content))
+
+
 def value_cells(sheet: Any) -> list[Any]:
     """Return the cells under the heading, which comes after the columns there were."""
     assert [cell.value for cell in sheet[1]][-2:] == ["suggestion", "value"]

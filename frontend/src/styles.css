@@ -1402,6 +1402,21 @@ td code {
   overflow-wrap: anywhere;
 }
 
+.value-cell {
+  min-width: 110px;
+  max-width: 260px;
+}
+
+.issue-value {
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.issue-value--missing {
+  color: #788894;
+}
+
 .message-cell {
   min-width: 220px;
   max-width: 360px;
