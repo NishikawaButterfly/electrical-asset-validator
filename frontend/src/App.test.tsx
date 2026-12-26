@@ -380,6 +380,9 @@ describe("App", () => {
   it("compares CSV and XLSX revisions with the expected multipart fields", async () => {
     const fetchMock = vi.fn(
       (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith("/api/v1/inspections") && init?.method === "POST") {
+          return Promise.resolve(jsonResponse(matchedInspection));
+        }
         if (String(input).endsWith("/api/v1/comparisons") && init?.method === "POST") {
           return Promise.resolve(jsonResponse(comparisonResult));
         }
@@ -410,7 +413,9 @@ describe("App", () => {
 
     await waitFor(() => {
       const postCall = fetchMock.mock.calls.find(
-        ([, init]) => init?.method === "POST",
+        ([input, init]) =>
+          String(input).endsWith("/api/v1/comparisons") &&
+          init?.method === "POST",
       );
       const body = postCall?.[1]?.body as FormData;
       expect(body.get("before_file")).toBe(before);
@@ -608,6 +613,28 @@ describe("Column mapping in the Compare tab", () => {
     const [body] = server.posted("comparisons");
     expect(sentMapping(body, "before_mapping")).toEqual({ Tag: "asset_tag" });
     expect(body?.get("after_mapping")).toBeNull();
+  });
+
+  it("offers for a shared header the fields that either file lacks", async () => {
+    const server = stubComparisonApi({
+      "may.csv": inspectionOf(["asset_tag"], ["Tag", "Rating"]),
+      "june.csv": inspectionOf(["power_kw"], ["Tag", "Rating"]),
+    });
+    const { user, before, after, compare } = await openCompareTab();
+    await before("may.csv");
+    await after("june.csv");
+
+    await user.selectOptions(await screen.findByLabelText("Tag"), "asset_tag");
+    await user.selectOptions(screen.getByLabelText("Rating"), "power_kw");
+    expect(
+      screen.getByText("Every canonical field is covered."),
+    ).toBeInTheDocument();
+    await compare();
+
+    await waitFor(() => expect(server.posted("comparisons")).toHaveLength(1));
+    const [body] = server.posted("comparisons");
+    expect(sentMapping(body, "before_mapping")).toEqual({ Tag: "asset_tag" });
+    expect(sentMapping(body, "after_mapping")).toEqual({ Rating: "power_kw" });
   });
 
   it("treats two spellings that the API reads alike as one header", async () => {
