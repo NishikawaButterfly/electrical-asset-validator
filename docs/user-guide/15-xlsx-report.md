@@ -105,9 +105,10 @@ Four things about it are worth knowing:
 - **It shows values as accepted, not as typed.** `8.0` in the source arrives as
   `8`; surrounding whitespace is gone. `Active` is still `Active`, because case
   is not normalized — only reported.
-- **A control character that a workbook cannot hold is written as an escape,** such
-  as `\x07`. A tab or a line break stays as it is. The same goes for the other
-  sheets, except the value of a finding, which has an escape for these two as well.
+- **A character that a workbook cannot hold is written as an escape,** such as
+  `\x07` for a control character. A tab or a line break stays as it is. The same
+  goes for the other sheets, except the value of a finding, which has an escape for
+  these two as well.
 - **Extra columns are dropped.** A register with a `commissioning_date` column
   will not have it here. **This sheet is not a corrected copy of your register**;
   it is a record of what was validated. Make your corrections in the original

@@ -47,6 +47,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The page opens on a Windows computer that takes `.js` files for plain text. The
   browser refused its script, and the page stayed empty (#92).
+- The PDF report is built when a text needs more lines than a page has, such as a
+  tag of 500 letters without a space. The row goes on over the next page. The
+  download ended in a server error (#94).
+- The Excel report is a valid file when the register has U+FFFE or U+FFFF, which it
+  shows as an escape. XML does not allow these two characters (#94).
+- A mapping with thousands of nested brackets, and a request with a value that JSON
+  cannot repeat, get a 422 with the reason. They ended in a server error (#95).
 - The Excel report is built when a value of the register has a control character
   that a workbook cannot hold, which it shows as an escape. The download ended in a
   server error (#32).
