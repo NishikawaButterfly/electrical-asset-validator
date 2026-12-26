@@ -211,6 +211,10 @@ see chapter [15](15-xlsx-report.md).
   of the nine canonical columns. Durations become text too: 30 hours in a cell
   with the format `[h]:mm` are read as `1 day, 6:00:00`, which is not a number.
 
+- **Logical cells become text.** They are read as Excel shows them and writes
+  them to a CSV file, `TRUE` or `FALSE`. Neither is a number: `TRUE` in
+  `power_kw` gives `'power_kw' must be a finite number.`
+
 - **The sheet is read to its last cell**, whatever size the file states for it.
   Some programs write a size that is wrong, or none. A file with a row out of
   order, or with a row or a cell that is there twice, is refused:

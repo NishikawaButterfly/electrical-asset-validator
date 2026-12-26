@@ -111,6 +111,8 @@ compared as unchanged:
 | `18.5` | `18.50` | unchanged |
 | `Plant Room A` | `  Plant Room A  ` | unchanged |
 
+A number that becomes a logical value is a change: `1` → `TRUE`, `0` → `FALSE`.
+
 Case is **not** normalized. `active` → `Active` is reported as a real change to
 `status`, which is correct — one of those two is a validation warning — but it does
 mean a revision that only changed capitalisation will show up as changed assets.

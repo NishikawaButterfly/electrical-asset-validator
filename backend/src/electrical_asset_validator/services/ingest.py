@@ -78,6 +78,9 @@ def clean_scalar(value: Any) -> Any | None:
     if isinstance(value, str):
         cleaned = value.strip()
         return cleaned or None
+    if isinstance(value, bool):
+        # As Excel shows it and writes it to a CSV file. To Python, True equals 1.
+        return "TRUE" if value else "FALSE"
     if isinstance(value, float) and value.is_integer():
         return int(value)
     if hasattr(value, "isoformat") and not isinstance(value, (int, float, bool)):

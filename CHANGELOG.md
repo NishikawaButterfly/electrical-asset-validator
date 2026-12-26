@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A logical cell is read as Excel shows it, `TRUE` or `FALSE`. The comparison took
+  `TRUE` for the number 1 and `FALSE` for 0, and reported no change (#86).
 - A start brings the tables of an older database up to date and keeps its runs.
   With a database of 0.1.0, uploads and the history ended in a server
   error (#79).

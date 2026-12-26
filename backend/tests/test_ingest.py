@@ -551,6 +551,21 @@ def test_a_duration_in_a_numeric_column_is_reported_by_the_rules() -> None:
     assert [(item.rule, item.field) for item in findings] == [("INVALID_NUMBER", "voltage_v")]
 
 
+def test_a_logical_cell_is_read_as_excel_shows_it() -> None:
+    content = xlsx_bytes([["PNL-A", True, "panel", False, None, None, True, False, "active"]])
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    record = dataset.records[0]
+    assert [record["asset_name"], record["location"]] == ["TRUE", "FALSE"]
+    assert [record["voltage_v"], record["power_kw"]] == ["TRUE", "FALSE"]
+    findings = validate_dataset(dataset).findings
+    assert [(item.rule, item.field) for item in findings] == [
+        ("INVALID_NUMBER", "voltage_v"),
+        ("INVALID_NUMBER", "power_kw"),
+    ]
+
+
 def test_blank_csv_lines_do_not_shift_source_row_numbers() -> None:
     content = (
         ",".join(CANONICAL_COLUMNS)
