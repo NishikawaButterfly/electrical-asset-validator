@@ -203,7 +203,16 @@ see chapter [15](15-xlsx-report.md).
 
 - **Date-formatted cells become ISO text.** A real date in `asset_tag` came back
   as `2026-03-01T00:00:00`, which then failed the tag format rule. Keep dates out
-  of the nine canonical columns.
+  of the nine canonical columns. Durations become text too: 30 hours in a cell
+  with the format `[h]:mm` are read as `1 day, 6:00:00`, which is not a number.
+
+- **The sheet is read to its last cell**, whatever size the file states for it.
+  Some programs write a size that is wrong, or none. A file with a row out of
+  order, or with a row or a cell that is there twice, is refused:
+
+  ```
+  The first XLSX worksheet has a row or a cell out of place at row 3. Open it in Excel or LibreOffice, check that nothing is missing, and save it again.
+  ```
 
 - **Data to the right of the header is a refusal**, not a silent truncation:
 
@@ -218,6 +227,12 @@ see chapter [15](15-xlsx-report.md).
 
   ```
   The XLSX file is not a valid workbook archive.
+  ```
+
+  One that is a workbook, but is damaged inside, is refused too:
+
+  ```
+  The XLSX workbook could not be read.
   ```
 
 ## Size and shape limits
@@ -241,6 +256,8 @@ to XLSX archives, and what to do when a register is genuinely too big.
 |----------|--------------|
 | Zero bytes | `The uploaded file is empty.` |
 | Header row only, no data | `The uploaded file does not contain any data rows.` |
+| A blank first row in an XLSX sheet | `The uploaded file does not contain a header row.` The header has to be in the first row. |
+| A blank first line in a CSV file | `CSV row 2 has 9 fields; the header has 0.` The blank line is taken as the header. |
 | Data with no header row | The first data row is taken as the header, and that row is then lost. What you get depends on what is in it: `Column names cannot be blank.` if any of its cells is empty, `Duplicate columns after normalization: ...` if two of them are the same, and otherwise nine `MISSING_COLUMN` errors, nine `UNEXPECTED_COLUMN` findings, and a score of **0.0**. |
 
 There is no way to tell the software "this file has no header row". Add one.

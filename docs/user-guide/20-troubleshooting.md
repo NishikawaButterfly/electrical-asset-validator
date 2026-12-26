@@ -33,6 +33,12 @@ set to **Unicode (UTF-8)**.
 
 Zero bytes. Usually a failed export or a file copied while it was being written.
 
+### "The uploaded file does not contain a header row."
+
+The first row of the XLSX sheet is blank. Delete the rows above the header. A CSV
+file with a blank first line gets `CSV row 2 has 9 fields; the header has 0.`
+instead.
+
 ### "The uploaded file does not contain any data rows."
 
 There is a header row and nothing under it. Check you exported the data and not
@@ -78,6 +84,18 @@ the cap, so this only bites on very wide exports.
 
 The file is named `.xlsx` but is not one — commonly an `.xls` renamed, or a
 corrupted download. Open it in Excel and save it again as `.xlsx`.
+
+### "The XLSX workbook could not be read."
+
+The file is a workbook, and part of it is damaged: the sheet stops half way, or
+a cell holds something that a cell of its kind cannot hold. Open it in Excel or
+LibreOffice, check that nothing is missing, and save it again.
+
+### "The first XLSX worksheet has a row or a cell out of place at row 3."
+
+The rows of the file are out of order, or a row or a cell is there twice, so it
+does not say what the sheet holds. Open it in Excel or LibreOffice, compare it
+with its source, and save it again.
 
 ### "XLSX row 2 contains data beyond the header columns."
 
