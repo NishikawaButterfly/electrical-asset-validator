@@ -54,7 +54,7 @@ without a real register.
 
 ## Product preview
 
-![Validation results showing quality score, issue metrics, filters, and row-level findings](assets/screenshots/validation-dashboard.png)
+![The result of a sample register: a score of 58.2, 7 errors and 5 warnings, and the first findings with their rows, values and suggestions](assets/screenshots/validation.jpg)
 
 ## Architecture
 
