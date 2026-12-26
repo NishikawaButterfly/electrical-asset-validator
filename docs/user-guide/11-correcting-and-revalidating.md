@@ -84,9 +84,9 @@ progress, note the score and counts each time.
 
 Two things make revalidation cheaper if you do it often:
 
-- **Keep the mapping selections in mind.** They are not saved, so a
-  non-standard register has to be mapped again on every re-run
-  (chapter [5](05-column-mapping.md)).
+- **Save the mapping.** Selecting the corrected file empties the dropdowns. With
+  the mapping saved under a name, one click sets them again
+  (chapter [5](05-column-mapping.md#saving-a-mapping-for-the-next-file)).
 - **Use the command line for a tight loop.** One line per attempt, and the score
   comes straight back:
 

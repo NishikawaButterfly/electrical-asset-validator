@@ -449,6 +449,11 @@ def parse_column_mapping(raw: str) -> dict[str, str]:
         raise MappingError(
             "The column mapping must be a valid JSON object of source headers to canonical fields."
         ) from exc
+    return check_column_mapping(parsed)
+
+
+def check_column_mapping(parsed: object) -> dict[str, str]:
+    """Return the canonical field of each source header, normalized, or refuse the mapping."""
     if not isinstance(parsed, dict) or not all(
         isinstance(target, str) for target in parsed.values()
     ):

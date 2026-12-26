@@ -16,6 +16,7 @@ class HealthResponse(BaseModel):
 
 class ConfigResponse(BaseModel):
     auth_required: bool
+    retention_minutes: int
 
 
 class IssueResponse(BaseModel):
@@ -118,3 +119,21 @@ class InspectionResponse(BaseModel):
     filename: str
     columns: list[InspectedColumn]
     unmatched_canonical_fields: list[str]
+
+
+class SaveMappingRequest(BaseModel):
+    # Any, so that services/saved_mapping.py refuses what is wrong, with one
+    # sentence for the page to show, and the mapping in the words of an upload.
+    name: Any = Field(json_schema_extra={"type": "string"})
+    mapping: Any = Field(
+        json_schema_extra={"type": "object", "additionalProperties": {"type": "string"}}
+    )
+    replace: bool = False
+
+
+class SavedMappingResponse(BaseModel):
+    id: str
+    name: str
+    mapping: dict[str, str]
+    created_at: datetime
+    updated_at: datetime

@@ -674,6 +674,57 @@ main {
   outline: 3px solid rgb(9 135 100 / 9%);
 }
 
+.saved-mapping,
+.saved-mapping__question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.saved-mapping label,
+.saved-mapping__question span {
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.saved-mapping select,
+.saved-mapping input {
+  height: 36px;
+  min-width: 0;
+  flex: 1 1 170px;
+  padding: 0 11px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.72rem;
+}
+
+.saved-mapping select:focus,
+.saved-mapping input:focus {
+  border-color: #80b7a5;
+  outline: 3px solid rgb(9 135 100 / 9%);
+}
+
+.saved-mapping__status,
+.saved-mapping__note {
+  margin: 8px 0 0;
+  font-size: 0.71rem;
+  overflow-wrap: anywhere;
+}
+
+.saved-mapping__status {
+  color: var(--ink);
+}
+
+.saved-mapping__status:empty {
+  margin: 0;
+}
+
 .form-action {
   display: flex;
   gap: 18px;

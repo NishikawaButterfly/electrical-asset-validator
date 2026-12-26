@@ -13,11 +13,14 @@ from fastapi import (
     HTTPException,
     Query,
     Request,
+    Response,
     UploadFile,
 )
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select, text
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.exc import StaleDataError
 
 from . import __version__
 from .auth import get_scope_key, require_token
@@ -26,8 +29,10 @@ from .database import get_session
 from .models import (
     ComparisonDiff,
     ComparisonRun,
+    SavedMapping,
     ValidationIssue,
     ValidationRun,
+    utc_now,
 )
 from .schemas import (
     AssetSnapshot,
@@ -41,6 +46,8 @@ from .schemas import (
     InspectedColumn,
     InspectionResponse,
     IssueResponse,
+    SavedMappingResponse,
+    SaveMappingRequest,
     Severity,
     ValidationHistoryItem,
     ValidationMetrics,
@@ -58,6 +65,12 @@ from .services.ingest import (
     parse_dataset,
 )
 from .services.reports import build_excel_report, build_pdf_report
+from .services.saved_mapping import (
+    MAX_SAVED_MAPPINGS,
+    check_name,
+    check_saved_columns,
+    name_key,
+)
 from .services.validation import validate_dataset
 
 router = APIRouter()
@@ -201,6 +214,16 @@ def _comparison_response(comparison: ComparisonRun) -> ComparisonResponse:
     )
 
 
+def _saved_mapping_response(saved: SavedMapping) -> SavedMappingResponse:
+    return SavedMappingResponse(
+        id=saved.id,
+        name=saved.name,
+        mapping=saved.columns,
+        created_at=_utc_datetime(saved.created_at),
+        updated_at=_utc_datetime(saved.updated_at),
+    )
+
+
 def _load_validation(
     session: Session,
     validation_id: str,
@@ -241,7 +264,11 @@ def get_config(request: Request) -> ConfigResponse:
     has one, and orchestrator health checks likewise keep ``/health`` open;
     neither route exposes stored data.
     """
-    return ConfigResponse(auth_required=bool(_settings(request).api_tokens))
+    settings = _settings(request)
+    return ConfigResponse(
+        auth_required=bool(settings.api_tokens),
+        retention_minutes=settings.demo_retention_minutes,
+    )
 
 
 @router.post(
@@ -524,3 +551,88 @@ def create_inspection(
         columns=columns,
         unmatched_canonical_fields=unmatched,
     )
+
+
+@router.get(
+    "/mappings",
+    response_model=list[SavedMappingResponse],
+    tags=["mappings"],
+)
+def list_saved_mappings(
+    session: Session = Depends(get_session),
+    scope_key: str = Depends(get_scope_key),
+) -> list[SavedMappingResponse]:
+    saved = session.scalars(select(SavedMapping).where(SavedMapping.session_token == scope_key))
+    # Sorted here, because each database has an order of its own for text.
+    return [_saved_mapping_response(item) for item in sorted(saved, key=lambda one: one.name_key)]
+
+
+@router.post(
+    "/mappings",
+    response_model=SavedMappingResponse,
+    status_code=201,
+    responses={200: {"model": SavedMappingResponse, "description": "Replaced"}},
+    tags=["mappings"],
+)
+def save_mapping(
+    body: SaveMappingRequest,
+    response: Response,
+    session: Session = Depends(get_session),
+    scope_key: str = Depends(get_scope_key),
+) -> SavedMappingResponse:
+    try:
+        name = check_name(body.name)
+        columns = check_saved_columns(body.mapping)
+    except MappingError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    now = utc_now()
+    owned = SavedMapping.session_token == scope_key
+    saved = session.scalar(
+        select(SavedMapping).where(owned, SavedMapping.name_key == name_key(name))
+    )
+    if saved is None:
+        count = session.scalar(select(func.count()).select_from(SavedMapping).where(owned)) or 0
+        if count >= MAX_SAVED_MAPPINGS:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"No more than {MAX_SAVED_MAPPINGS} mappings can be saved. Delete one first."
+                ),
+            )
+        saved = SavedMapping(session_token=scope_key, name_key=name_key(name), created_at=now)
+        session.add(saved)
+    elif body.replace:
+        response.status_code = 200
+    else:
+        raise HTTPException(
+            status_code=409, detail=f"A mapping named '{saved.name}' is already saved."
+        )
+    saved.name = name
+    saved.columns = columns
+    saved.updated_at = now
+    try:
+        session.commit()
+    except (IntegrityError, StaleDataError) as exc:
+        # Another request saved the name, or deleted the mapping to replace.
+        raise HTTPException(
+            status_code=409,
+            detail="The saved mappings changed during this request. Try again.",
+        ) from exc
+    return _saved_mapping_response(saved)
+
+
+@router.delete("/mappings/{mapping_id}", status_code=204, tags=["mappings"])
+def delete_saved_mapping(
+    mapping_id: str,
+    session: Session = Depends(get_session),
+    scope_key: str = Depends(get_scope_key),
+) -> None:
+    deleted = session.scalar(
+        delete(SavedMapping)
+        .where(SavedMapping.id == mapping_id, SavedMapping.session_token == scope_key)
+        .returning(SavedMapping.id)
+    )
+    if deleted is None:
+        raise HTTPException(status_code=404, detail="Saved mapping not found.")
+    session.commit()

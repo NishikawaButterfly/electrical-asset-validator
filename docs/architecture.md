@@ -86,6 +86,7 @@ validation separately when a revision contains blocking data-quality failures.
 
 - run metadata and processed results, keyed to an opaque scope key: the
   session cookie value, or a hash of the bearer token when auth is enabled
+- saved column mappings, keyed to the same scope key
 - health-gated startup in Docker Compose
 - persistent named volume for local deployments
 
@@ -98,7 +99,8 @@ scope key (stored as a SHA-256, so a database dump cannot leak credentials),
 requests without a valid token get 401, and one token's runs answer 404 to
 every other token. Tokens are shared secrets rather than user accounts, and
 TLS in front of the API is the deployer's responsibility.
-`EAV_DEMO_RETENTION_MINUTES` optionally deletes runs
+Saved column mappings have the scope of the runs.
+`EAV_DEMO_RETENTION_MINUTES` optionally deletes runs and saved mappings
 older than the window, swept lazily on the next API request - the public
 demo uses it and deliberately leaves token auth off, since the demo is meant
 to be open. Database backups, longer-term retention policy, access
@@ -111,7 +113,14 @@ control, and encryption remain deployment responsibilities.
 CSV is transparent and diffable, while XLSX is common in engineering handovers.
 Both formats enter the same narrow column contract and rule engine so results
 remain predictable. A column mapping renames headers before the contract is
-checked, and is not stored. Complex multi-sheet workflows are deferred.
+checked. Complex multi-sheet workflows are deferred.
+
+### A saved mapping is a template, not a reference
+
+A column mapping can be saved under a name and applied to a later file. The page
+copies its fields into the choices of the panel, and the upload carries the
+mapping itself. The API has no way to run a saved mapping by name, so a run
+does not refer to one, and to replace or delete it changes no result.
 
 ### Stable tags as identity
 

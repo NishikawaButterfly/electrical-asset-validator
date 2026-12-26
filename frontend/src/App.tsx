@@ -53,6 +53,15 @@ function getDownloadName(filename: string, format: ReportFormat): string {
   return `${baseName}-validation-report.${format}`;
 }
 
+function describeSavedMappings(shared: boolean, minutes: number): string {
+  const owner = shared
+    ? "Everyone with this API token shares its saved mappings."
+    : "Saved mappings belong to this browser session.";
+  if (minutes <= 0) return owner;
+  const time = `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  return `${owner} This server deletes a mapping ${time} after it was last saved.`;
+}
+
 export default function App() {
   const [mode, setMode] = useState<WorkspaceMode>("validate");
   const [validationFile, setValidationFile] = useState<File | null>(null);
@@ -82,6 +91,7 @@ export default function App() {
     useState<MappingSelections>({});
   const [configLoaded, setConfigLoaded] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
+  const [retentionMinutes, setRetentionMinutes] = useState(0);
   const [apiToken, setApiToken] = useState(() => getStoredApiToken());
   const [tokenDraft, setTokenDraft] = useState(() => getStoredApiToken());
   const resultsRef = useRef<HTMLElement>(null);
@@ -114,7 +124,10 @@ export default function App() {
 
     api
       .getConfig(controller.signal)
-      .then((config) => setAuthRequired(Boolean(config.auth_required)))
+      .then((config) => {
+        setAuthRequired(Boolean(config.auth_required));
+        setRetentionMinutes(config.retention_minutes ?? 0);
+      })
       .catch(() => {
         // Backends without /config are open deployments.
         setAuthRequired(false);
@@ -311,6 +324,7 @@ export default function App() {
     }
   };
 
+  const savedNote = describeSavedMappings(authRequired, retentionMinutes);
   const demoNotice = String(import.meta.env.VITE_DEMO_NOTICE ?? "").trim();
 
   return (
@@ -465,6 +479,7 @@ export default function App() {
                 />
                 {needsMapping(inspection) && (
                   <ColumnMappingPanel
+                    key={apiToken}
                     disabled={isSubmitting}
                     files={[{ name: "file", inspection }]}
                     onSelect={(key, field) =>
@@ -473,6 +488,8 @@ export default function App() {
                         [key]: field,
                       }))
                     }
+                    onApply={setMappingSelections}
+                    savedNote={savedNote}
                     selections={mappingSelections}
                   />
                 )}
@@ -539,6 +556,7 @@ export default function App() {
                 {(needsMapping(revisionInspections.before) ||
                   needsMapping(revisionInspections.after)) && (
                   <ColumnMappingPanel
+                    key={apiToken}
                     disabled={isSubmitting}
                     files={[
                       {
@@ -556,6 +574,8 @@ export default function App() {
                         [key]: field,
                       }))
                     }
+                    onApply={setRevisionSelections}
+                    savedNote={savedNote}
                     selections={revisionSelections}
                   />
                 )}

@@ -4,11 +4,22 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
 from .services.finding_value import MAX_VALUE_CHARACTERS
+from .services.saved_mapping import MAX_KEY_CHARACTERS, MAX_NAME_CHARACTERS
 
 
 def utc_now() -> datetime:
@@ -115,3 +126,25 @@ class ComparisonDiff(Base):
     after_value: Mapped[Any | None] = mapped_column(JSON, nullable=True)
 
     comparison: Mapped[ComparisonRun] = relationship(back_populates="diffs")
+
+
+class SavedMapping(Base):
+    """A column mapping under a name. No run refers to it."""
+
+    __tablename__ = "saved_mappings"
+    __table_args__ = (
+        UniqueConstraint(
+            "session_token", "name_key", name="uq_saved_mappings_session_token_name_key"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_public_id)
+    # Same scope key as ValidationRun.session_token.
+    session_token: Mapped[str] = mapped_column(String(128))
+    name: Mapped[str] = mapped_column(String(MAX_NAME_CHARACTERS))
+    # The name as saved_mapping.name_key gives it, which is what is unique.
+    name_key: Mapped[str] = mapped_column(String(MAX_KEY_CHARACTERS))
+    # The canonical field of each source header, with the headers as they were sent.
+    columns: Mapped[dict[str, str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

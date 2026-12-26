@@ -65,6 +65,69 @@ it reads:
 
 5. Click **Run validation**.
 
+## Saving a mapping for the next file
+
+A register that arrives every month with the same headers needs those four
+choices once.
+
+**Save it.** When the choices are made, type a name in **Save these choices as**,
+for example `Block C`, and click **Save mapping**. The page answers:
+
+> Saved “Block C”.
+
+**Come back with another file.** Select `register-corrected.csv`, the next issue
+of the same register. It has the same headers, so the panel offers the mapping:
+
+> “Block C” fits this file. Apply it to use it.
+
+A mapping is offered when the file has every one of its headers and lacks the
+fields that they stand for. It is not applied by itself.
+
+**Apply it.** Click **Apply mapping**. The four dropdowns are set, and the panel
+says what it did:
+
+> Applied “Block C”: Tag as asset_tag, Panel as panel_tag, Voltage (V) as
+> voltage_v, Power (kW) as power_kw.
+
+You can still change a dropdown. **Run validation** then gives 100, as chapter
+[11](11-correcting-and-revalidating.md) shows.
+
+**If the file lacks a saved header**, the mapping is not offered. You can still
+choose it under **Saved mapping** and apply it. It sets the columns that the file
+has and names the others. With `Power (kW)` renamed to `kW`:
+
+> Applied “Block C”: Tag as asset_tag, Panel as panel_tag, Voltage (V) as
+> voltage_v. Not in this file: Power (kW).
+
+The line above still says `Still missing: power_kw.`, so set `kW` by hand. The
+panel also says when it changes a choice that you had made, and when the file
+already has a field under its own name.
+
+**Replacing and deleting.** To save over a name, the page asks first:
+
+> A mapping named 'Block C' is already saved. Replace it?
+
+**Delete mapping** asks too. Neither touches the dropdowns or a run that you
+already made: a run keeps its own data and does not refer to a saved mapping.
+
+**Names.** A name has 1 to 100 characters, without the spaces around it, and no
+control characters. Upper and lower case do not make two names: `Block C` and
+`block c` are the same mapping, shown as you last wrote it. You can keep 50
+mappings.
+
+**Whose they are.** A saved mapping belongs to what your runs belong to (chapter
+[17](17-authentication.md)):
+
+- With an API token, everyone with that token shares its mappings, and they are
+  there next month.
+- Without tokens, they belong to your browser session. Its cookie has no expiry
+  date, so a browser may drop it when you close it, and the mappings are then out
+  of reach. For a monthly register use a deployment with a token, or keep the
+  mapping in a file and send it over the API.
+
+Where a deployment deletes runs after a time, it deletes a mapping that long after
+it was last saved, and the panel says so. On the public demo that is 30 minutes.
+
 ## What the mapping changes
 
 The same file, same data, same rules:
@@ -134,6 +197,53 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
 A comparison takes one mapping for each file. Chapter
 [12](12-comparing-revisions.md) has the command.
 
+To save the mapping under a name, send it as JSON. The option `--json` needs curl
+7.82 or later:
+
+```bash
+curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
+  --json '{"name":"Block C","mapping":{"Tag":"asset_tag","Panel":"panel_tag","Voltage (V)":"voltage_v","Power (kW)":"power_kw"}}' \
+  http://localhost:8000/api/v1/mappings
+```
+
+```json
+{
+  "id": "172a802e-322c-40fc-952e-7be300df89c4",
+  "name": "Block C",
+  "mapping": {"Tag": "asset_tag", "Panel": "panel_tag", "Voltage (V)": "voltage_v", "Power (kW)": "power_kw"},
+  "created_at": "2026-12-26T20:05:00.183035Z",
+  "updated_at": "2026-12-26T20:05:00.183035Z"
+}
+```
+
+`GET /api/v1/mappings` lists yours in the order of their names. The `mapping` of
+an entry is what the form field of an upload takes. This takes it from the list
+and validates the next file with it:
+
+```bash
+curl -s --cookie jar.txt http://localhost:8000/api/v1/mappings \
+  | python -c "import json,sys; print(json.dumps(next(m['mapping'] for m in json.load(sys.stdin) if m['name'] == 'Block C')))" \
+  > mapping.json
+curl --fail-with-body --cookie jar.txt \
+  -F "file=@sample-data/case-study/register-corrected.csv;type=text/csv" \
+  -F "mapping=<mapping.json" \
+  http://localhost:8000/api/v1/validations
+```
+
+An upload uses a saved mapping in no other way: it takes no name. A mapping that
+an upload would refuse is refused when you save it, for the reasons in the table
+above. The other refusals:
+
+| Request | Response |
+|---------|----------|
+| A name that you already use | HTTP 409, `A mapping named 'Block C' is already saved.` Add `"replace": true` to save over it. |
+| A 51st mapping | HTTP 422, `No more than 50 mappings can be saved. Delete one first.` |
+| A mapping without a column | HTTP 422, `A saved mapping must map at least one column.` |
+
+`DELETE /api/v1/mappings/<id>` deletes one and answers 204. An identifier that
+does not exist, or that is somebody else's, gives 404
+`Saved mapping not found.`
+
 You can also ask what the headers are without validating anything. This is what
 the page does when you select a file, and it stores nothing:
 
@@ -160,13 +270,7 @@ curl -F "file=@sample-data/case-study/register-as-received.csv;type=text/csv" \
 }
 ```
 
-## Two limitations worth planning around
-
-**A mapping is not saved.** It applies to the files you have selected. A register
-that arrives in the same non-standard format every month has to be mapped again
-every month — four dropdowns each time. There is no saved profile, no template, and no way to
-export a mapping and reuse it. If that is tedious, rename the headers in your
-working copy once and keep the renamed file as your working format.
+## One limitation worth planning around
 
 **In a comparison, a header has one choice for both files.** If both revisions
 have a header `Rating` that means voltage in one and power in the other, the page

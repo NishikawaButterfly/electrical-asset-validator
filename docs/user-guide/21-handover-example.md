@@ -104,7 +104,8 @@ Eight edits, listed in full in chapter
 Two of them add rows: the roof panel `PNL-C-ROOF` and the car-park panel
 `PNL-C-CP`, each with `power_kw` of `0` and no supply cells of their own.
 
-Upload it, with the same mapping again — mappings are not saved:
+Upload it, with the same mapping again. If you saved it in step 1, apply it
+(chapter [5](05-column-mapping.md#saving-a-mapping-for-the-next-file)):
 
 | | As received | Corrected |
 |---|---|---|

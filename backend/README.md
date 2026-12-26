@@ -40,7 +40,7 @@ Settings use the `EAV_` prefix:
 | --- | --- | --- |
 | `EAV_DATABASE_URL` | `sqlite:///./electrical_asset_validator.db` | SQLAlchemy database URL |
 | `EAV_MAX_UPLOAD_MB` | `10` | Maximum size of each uploaded file |
-| `EAV_DEMO_RETENTION_MINUTES` | `0` | Delete stored runs older than this many minutes; `0` keeps them |
+| `EAV_DEMO_RETENTION_MINUTES` | `0` | Delete stored runs older than this many minutes, and saved mappings not saved again for as long; `0` keeps them |
 | `EAV_API_TOKENS` | empty | Comma-separated shared bearer tokens; empty leaves the API open with session-cookie scoping |
 | `EAV_DOCS_ENABLED` | `true` | Enable OpenAPI browser pages |
 | `EAV_CORS_ORIGINS` | localhost origins | JSON array of allowed web origins |
@@ -87,6 +87,23 @@ requests and unrecognized multipart fields.
   `after_file`, and optionally `mapping`, or `before_mapping` and
   `after_mapping`
 - `GET /api/v1/comparisons/{id}`
+- `GET /api/v1/mappings`
+- `POST /api/v1/mappings` with JSON: `name`, `mapping`, and optionally `replace`
+- `DELETE /api/v1/mappings/{id}`
+
+## Saved mappings
+
+The table `saved_mappings` holds each mapping with the scope key of its owner, as
+a run does. No other table refers to it. `POST /mappings` checks the mapping with
+the function that checks the mapping of an upload, and stores the headers as they
+were sent. The body may have 64 KiB, and an owner may keep 50 mappings. The
+number is counted before the write, so requests at the same moment can pass it by
+a few.
+
+A name is unique for its owner without regard to case. `name_key` holds the name
+after Python's `str.casefold` and Unicode normalization form C, and the unique
+constraint is on that column. So SQLite and PostgreSQL agree on names such as
+`Ñandú` and `ÑANDÚ`.
 
 ## Optional token authentication
 
@@ -94,7 +111,7 @@ requests and unrecognized multipart fields.
 (`alpha-token,beta-token`); empty entries are rejected at startup with a
 clear error. When any tokens are configured:
 
-- Every data route (validations, comparisons, reports, inspections)
+- Every data route (validations, comparisons, reports, inspections, mappings)
   requires `Authorization: Bearer <token>` and answers 401 with a
   `WWW-Authenticate: Bearer` challenge otherwise. `GET /health` and
   `GET /config` stay open: orchestrator health checks and the frontend's
@@ -107,11 +124,12 @@ clear error. When any tokens are configured:
 - Runs store a SHA-256 of the token (`token:<hex>` in the existing
   `session_token` column), never the raw token, so a database dump cannot
   leak working credentials. Consequence: rotating a token orphans the runs
-  created with it.
+  and column mappings created with it.
 - Token comparison uses `secrets.compare_digest` against every configured
   token so response timing does not leak partial matches.
-- `GET /config` reports `{"auth_required": true}` so the web UI knows to
-  ask for a token.
+- `GET /config` reports `"auth_required": true` so the web UI knows to
+  ask for a token. Its other field, `retention_minutes`, is the value of
+  `EAV_DEMO_RETENTION_MINUTES`.
 
 Tokens are shared secrets, not user accounts: there is no per-user
 identity, role model, or audit trail, and everyone holding a token shares
@@ -137,7 +155,8 @@ lists them. A database to which `session_token` was added by hand counts
 as one of 0.2.0: the update does not add an index that it lacks.
 
 When `EAV_DEMO_RETENTION_MINUTES` is set above zero, runs older than the
-window are deleted together with their findings and diffs. The sweep is
+window are deleted together with their findings and diffs, and so are the
+mappings that were last saved before it. The sweep is
 lazy: it happens at the start of the next API request rather than on a
 scheduler, so an idle instance deletes expired data as soon as anything
 (including a health check) touches the API again.

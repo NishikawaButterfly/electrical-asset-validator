@@ -375,15 +375,25 @@ All application routes are versioned below `/api/v1`.
 | `POST` | `/comparisons` | Compare `before_file` and `after_file` uploads |
 | `GET` | `/comparisons/{id}` | Retrieve one comparison result |
 | `POST` | `/inspections` | Report an upload's headers and their canonical matches (`file`) |
+| `GET` | `/mappings` | List the saved column mappings |
+| `POST` | `/mappings` | Save a column mapping under a name (JSON) |
+| `DELETE` | `/mappings/{id}` | Delete a saved column mapping |
 
 `POST /validations` and `POST /comparisons` also accept an optional `mapping`
 form field: a JSON object of source headers to canonical fields. On a
 comparison it applies to both files. When their headers differ, send
 `before_mapping` and `after_mapping` instead.
 
+`POST /mappings` takes `{"name": "...", "mapping": {...}}` and refuses a mapping
+that an upload would refuse. A name that is taken, in upper or lower case, answers
+409 unless the request has `"replace": true`. To use a saved mapping, send its
+`mapping` with an upload. [Chapter 5](docs/user-guide/05-column-mapping.md) of the
+manual has the round trip.
+
 Stored runs are scoped to an opaque `eav_session` cookie the API mints on
 first use: listings only return the calling session's runs, and another
-session's run ids and report URLs answer 404. Keep a cookie jar
+session's run ids and report URLs answer 404. Saved mappings have the same
+scope. Keep a cookie jar
 (`curl --cookie-jar`) if you want to fetch a run again after creating it
 from the command line.
 
@@ -462,7 +472,8 @@ Be honest about what this is:
 
 - Tokens are shared secrets, not user accounts. Everyone holding a token
   shares one pool of runs; there are no names, roles, or audit trails, and
-  rotating a token orphans the runs created with it.
+  rotating a token orphans the runs and column mappings
+  created with it.
 - TLS termination is the deployer's responsibility. A bearer token on plain
   HTTP is readable in transit; put the stack behind an HTTPS-terminating
   gateway before sending real tokens over a network.
@@ -501,8 +512,11 @@ localStorage.
   uploaded register data is not; a database administrator can still read
   results, just not the tokens.
 - `EAV_DEMO_RETENTION_MINUTES` deletes stored runs after the configured
-  window; the public demo runs with 30 minutes. The default of `0` keeps
-  runs until the operator deletes them.
+  window, and saved mappings that long after they were last saved; the public
+  demo runs with 30 minutes. The default of `0` keeps both until the operator
+  deletes them.
+- A saved mapping stores the name it was given and the headers it maps, with the
+  scope of the runs. An owner can keep 50.
 - Asset registers can reveal operational infrastructure. Access control,
   retention, backups, encryption, and incident procedures are up to the
   operator.
@@ -549,8 +563,7 @@ browser bundle.
 - No formula engine. XLSX formulas are read from the results the authoring
   application stored, so a workbook that has never been calculated is rejected
   instead of guessed at.
-- No multi-sheet import workflow. Column mappings apply to the selected
-  files and are not saved for later runs.
+- No multi-sheet import workflow.
 - Asset types are free text rather than a managed taxonomy.
 - Everything happens inside the request lifecycle: at most 50,000 non-empty
   rows per file, at most 10,000 validation finding details, and comparisons
@@ -560,7 +573,8 @@ browser bundle.
   `EAV_API_TOKENS` bearer tokens are shared secrets: everyone with a token
   shares one pool of runs, rotating a token orphans its runs, and there is
   no way to share a single run across tokens or sessions. With auth off,
-  losing the session cookie orphans that session's runs the same way.
+  losing the session cookie orphans that session's runs the same way. Saved
+  column mappings share the fate of the runs.
 - Renamed asset tags are not inferred.
 - The baseline rules check data quality, not electrical-code compliance or
   engineering correctness.
@@ -571,8 +585,7 @@ browser bundle.
 ## Roadmap
 
 Things I'd like to add eventually: real user accounts and roles on top of
-the shared-token authentication, and saved
-column mappings so a recurring format only has to be mapped once.
+the shared-token authentication.
 Asynchronous processing for registers too big for the current limits would
 come after that. No promises on timing.
 

@@ -35,6 +35,8 @@ npm run build
 - `GET /api/v1/validations/{id}`
 - `POST /api/v1/comparisons` with `before_file` and `after_file`, and
   `before_mapping` and `after_mapping` when columns are mapped
+- `GET /api/v1/mappings`, `POST /api/v1/mappings` and
+  `DELETE /api/v1/mappings/{id}` for the saved column mappings
 - `GET /api/v1/validations/{id}/report.xlsx`
 - `GET /api/v1/validations/{id}/report.pdf`
 

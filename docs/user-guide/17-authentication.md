@@ -28,6 +28,9 @@ Practical consequences:
 - Clearing cookies, using private browsing, or switching browsers loses access
   to everything you created before. The runs are still on the server; you can no
   longer reach them.
+- The mappings you saved under a name go the same way (chapter
+  [5](05-column-mapping.md#saving-a-mapping-for-the-next-file)). The cookie has no
+  expiry date, so closing the browser may be enough to lose it.
 - There is no way to hand a run to a colleague. Send them the exported report
   (chapters [14](14-pdf-report.md) and [15](15-xlsx-report.md)).
 - From the command line you must keep the cookie yourself, or every request
@@ -76,11 +79,14 @@ Be clear about this before you rely on it.
 - **Everyone with the token sees everything created with it.** A run created
   from the command line appeared in a colleague's browser history the moment the
   same token was entered there.
+- **Saved column mappings are shared the same way.** Anyone with the token can
+  use, replace and delete them.
 - **Different tokens are completely isolated.** A run created with one token
   answers `Validation not found.` to every other token — the same response as a
   run that does not exist. There is no way to share a single run across tokens.
-- **Rotating a token orphans its runs.** They stay in the database and become
-  unreachable. Export anything you need before a rotation.
+- **Rotating a token orphans its runs and saved mappings.** They stay in the
+  database and become unreachable. Export the runs you need before a rotation,
+  and save the mappings again after it.
 - **The token is stored in your browser** so it survives a reload, in ordinary
   browser storage, unencrypted. On a shared machine, clear it when you finish by
   emptying the field and clicking **Update token**.
@@ -118,8 +124,11 @@ curl http://localhost:8000/api/v1/config
 ```
 
 ```json
-{"auth_required": true}
+{"auth_required": true, "retention_minutes": 0}
 ```
+
+`retention_minutes` is how long the deployment keeps runs and saved mappings, and
+0 means that it does not delete them (chapter [18](18-privacy-and-retention.md)).
 
 `/api/v1/health` is likewise always open, so a monitoring system can check the
 service without holding a token. Neither route exposes any stored data.

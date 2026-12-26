@@ -231,6 +231,13 @@ The runs still exist on the server but can no longer be reached.
 On a deployment with a retention window, they may also have been deleted
 (chapter [18](18-privacy-and-retention.md)).
 
+### My saved mappings are gone
+
+They have the same scope as the history, and the same causes empty the list. A
+retention window deletes a mapping that long after it was last saved. The mapping
+panel appears when a file lacks a canonical field, so a file with all the
+canonical headers shows no saved mappings either.
+
 ### "Validation not found."
 
 The run does not exist, or it belongs to another session or another token. Both
