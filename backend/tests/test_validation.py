@@ -6,9 +6,10 @@ from electrical_asset_validator.services import validation as validation_service
 from electrical_asset_validator.services.ingest import CANONICAL_COLUMNS, parse_dataset
 from electrical_asset_validator.services.validation import (
     MAX_ASSET_TAG_CHARACTERS,
+    Finding,
     validate_dataset,
 )
-from tests.conftest import csv_bytes
+from tests.conftest import csv_bytes, rows_located_in
 
 
 def test_clean_register_scores_100(clean_rows: list[dict[str, object]]) -> None:
@@ -209,3 +210,113 @@ def test_finding_output_is_bounded(
     assert outcome.issue_count > len(outcome.findings)
     assert outcome.returned_issue_count == 5
     assert outcome.issues_truncated is True
+
+
+def test_numbered_rooms_are_not_typos_of_each_other() -> None:
+    # Half the rooms hold one load and half hold two. Four of the eight blocks
+    # have no room with two.
+    locations = [
+        f"Block {'ABCDEFGH'[room % 8]} Level {room % 5:02d} Room {room:05d}"
+        for room in range(400)
+        for _ in range(1 + room % 2)
+    ]
+
+    outcome = validate_dataset(parse_dataset("rooms.csv", csv_bytes(rows_located_in(locations))))
+
+    assert outcome.findings == []
+    assert outcome.quality_score == 100
+
+
+@pytest.mark.parametrize(
+    ("repeated", "single"),
+    [
+        ("Plant Room 101", "Plant Room 102"),
+        ("Plant Room 9", "Plant Room 1012"),
+        ("Plant Room Level 1", "Plant Room Level -1"),
+        ("Plant Room 2.14", "Plant Room 2"),
+        ("Plant Room 3-07", "Plant Room 3-07-1"),
+        ("Plant Room 3/07", "Plant Room 3"),
+        ("Plant Room Level 1", "Plant Room Level +1"),
+        ("Transformer 1.5 MVA", "Transformer 1,5 MVA"),
+        ("Block 1 Level 3 Room 12", "Block 2 Level 4 Room 15"),
+    ],
+)
+def test_values_that_differ_only_in_numbers_are_not_typos(repeated: str, single: str) -> None:
+    rows = rows_located_in([repeated, repeated, single])
+
+    outcome = validate_dataset(parse_dataset("rooms.csv", csv_bytes(rows)))
+
+    assert outcome.findings == []
+
+
+@pytest.mark.parametrize(
+    ("repeated", "single"),
+    [
+        ("Plant Room A", "Plant Roon A"),
+        ("Plant Room A", "Plant Room B"),
+        ("Plant Room 101", "Plant Rom 101"),
+        ("Plant Room 101", "Plant Room 1O1"),
+        ("Plant Room 1", "Plant Room-1"),
+        ("Plant Room 1", "Plant Room"),
+        ("Plant Room-1", "Plant Room1"),
+        ("Plant Room A", "Plant Rooom A"),
+        # 44 of 50 characters match, which is 88 %.
+        ("Plant Room North Annex Lower", "Plant Room North Annex"),
+    ],
+)
+def test_values_that_differ_in_other_characters_are_possible_typos(
+    repeated: str, single: str
+) -> None:
+    rows = rows_located_in([repeated, repeated, single])
+
+    outcome = validate_dataset(parse_dataset("rooms.csv", csv_bytes(rows)))
+
+    assert outcome.findings == [
+        Finding(
+            severity="warning",
+            rule="POSSIBLE_TYPO",
+            row=4,
+            asset_tag="AST-00002",
+            field="location",
+            message=f"'{single}' may be a typo or naming variant.",
+            suggestion=repeated,
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("repeated", "single"),
+    [
+        # 14 of 16 characters match, which is 87.5 %.
+        ("Room ABC", "Room ABD"),
+        ("Plant Room A", "Slant Room A"),
+    ],
+)
+def test_values_that_are_less_alike_are_not_typos(repeated: str, single: str) -> None:
+    rows = rows_located_in([repeated, repeated, single])
+
+    outcome = validate_dataset(parse_dataset("rooms.csv", csv_bytes(rows)))
+
+    assert outcome.findings == []
+
+
+def test_the_result_says_that_a_long_value_was_not_checked_for_typos() -> None:
+    note = "See the note on the drawing of the plant room. " * 3
+    rows = rows_located_in([note, note, note.replace("drawing", "draving")])
+
+    outcome = validate_dataset(parse_dataset("notes.csv", csv_bytes(rows)))
+
+    assert outcome.findings == [
+        Finding(
+            severity="info",
+            rule="TYPO_CHECK_INCOMPLETE",
+            row=None,
+            asset_tag=None,
+            field=None,
+            message=(
+                "1 value was not checked for typos. The check makes at most 250,000 "
+                "comparisons, on values of up to 128 characters."
+            ),
+        )
+    ]
+    assert outcome.quality_score == 100
