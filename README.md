@@ -103,8 +103,9 @@ asset_tag,asset_name,asset_type,location,panel_tag,circuit_ref,voltage_v,power_k
 
 Nonstandard headers do not have to be renamed in the source file. When a
 header cannot be matched, the upload form offers to map it to one of the
-missing canonical fields. The API accepts the same mapping as an optional
-`mapping` form field on validations and comparisons.
+missing canonical fields. The comparison form does the same for its two
+files. The API accepts the same mapping in
+[optional form fields](#api-summary).
 
 An XLSX formula is read as the result its authoring application stored, so a
 register whose ratings are calculated validates on its numbers. Nothing is
@@ -332,7 +333,9 @@ All application routes are versioned below `/api/v1`.
 | `POST` | `/inspections` | Report an upload's headers and their canonical matches (`file`) |
 
 `POST /validations` and `POST /comparisons` also accept an optional `mapping`
-form field: a JSON object of source headers to canonical fields.
+form field: a JSON object of source headers to canonical fields. On a
+comparison it applies to both files. When their headers differ, send
+`before_mapping` and `after_mapping` instead.
 
 Stored runs are scoped to an opaque `eav_session` cookie the API mints on
 first use: listings only return the calling session's runs, and another
@@ -502,8 +505,8 @@ browser bundle.
 - No formula engine. XLSX formulas are read from the results the authoring
   application stored, so a workbook that has never been calculated is rejected
   instead of guessed at.
-- No multi-sheet import workflow. Column mappings apply to one upload and
-  are not saved for later runs.
+- No multi-sheet import workflow. Column mappings apply to the selected
+  files and are not saved for later runs.
 - Asset types are free text rather than a managed taxonomy.
 - Everything happens inside the request lifecycle: at most 50,000 non-empty
   rows per file, at most 10,000 validation finding details, and comparisons

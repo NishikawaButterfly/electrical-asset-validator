@@ -17,16 +17,48 @@ no findings.
 1. Select the **Compare revisions** tab.
 2. Put the **earlier** register in **Before revision** and the **newer** one in
    **After revision**.
-3. Click **Compare revisions**.
+3. If the panel **Map unrecognized columns** appears, complete it. The next
+   section explains it.
+4. Click **Compare revisions**.
 
 The order matters and is not detected. Putting them the wrong way round produces
 a valid comparison that reads backwards — every addition becomes a removal.
 Comparing `revision-b.csv` against `revision-a.csv` gives the same counts as the
 right way round in the sample pair, which is coincidence, not symmetry.
 
-There is no mapping panel on this tab. Both files must already use headers that
-match the nine canonical names; chapter [5](05-column-mapping.md) explains the
-workaround.
+## Mapping the columns of two revisions
+
+Neither file needs the canonical headers. The page asks the server for the
+headers of each file as you select it. If a file lacks a canonical field, the
+panel of chapter [5](05-column-mapping.md) appears under the two files.
+
+**A header that both files have is listed once.** Your choice applies to both
+files. Two exports from the same tool, with the headers `Tag`, `Panel`,
+`Voltage (V)`, and `Power (kW)`, need four choices and not eight:
+
+> **Map unrecognized columns**
+> Still missing: asset_tag, panel_tag, voltage_v, power_kw.
+
+**A header to map in one file only is marked with that file.** If the tag column
+is `Tag` in the earlier revision and `Equipment ID` in the newer one, the panel
+lists both:
+
+| Source header | Choose |
+|---------------|--------|
+| `Tag (before file)` | `asset_tag` |
+| `Equipment ID (after file)` | `asset_tag` |
+
+When the two files lack different fields, the line at the top says which file it
+means: `Still missing in the after file: asset_tag.` A choice is not applied to a
+file that already has the chosen field under its own name.
+
+**You can map before you select the second file.** Its shared headers then show
+the choices you made.
+
+**The choices belong to the selected files.** When you replace or remove a file,
+the panel keeps the choices that the other file uses and drops the rest. Remove
+both files and it starts empty. An error or a visit to the other tab leaves the
+files and the choices as they were. The two tabs do not share a mapping.
 
 ## Reading the result
 
@@ -150,9 +182,21 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
 }
 ```
 
-Unlike a validation, the API accepts a `mapping` field here — the only way to
-compare two registers with non-standard headers (chapter
-[5](05-column-mapping.md)). One mapping is applied to both files.
+Two optional form fields, `before_mapping` and `after_mapping`, map the headers
+of each file. Each holds a JSON object of source header to canonical field:
+
+```bash
+curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
+  -F "before_file=@revision-1.csv;type=text/csv" \
+  -F "after_file=@revision-2.csv;type=text/csv" \
+  -F 'before_mapping={"Tag":"asset_tag"}' \
+  -F 'after_mapping={"Equipment ID":"asset_tag"}' \
+  http://localhost:8000/api/v1/comparisons
+```
+
+If both files have the same headers, one field `mapping` does for both. Every
+header in it must then be in both files. A request with `mapping` and one of the
+other two is refused with HTTP 422.
 
 ## What a comparison does not give you
 

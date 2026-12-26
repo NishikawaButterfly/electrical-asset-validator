@@ -59,10 +59,10 @@ sequenceDiagram
 ```
 
 A comparison follows the same boundary but sends `before_file` and
-`after_file`. The service verifies the canonical schema and stable identity
-requirements before matching rows by `asset_tag` and computing field-level
-differences. Run full validation separately when a revision contains blocking
-data-quality failures.
+`after_file`, with a column mapping for each file when its headers need one. The
+service verifies the canonical schema and stable identity requirements before
+matching rows by `asset_tag` and computing field-level differences. Run full
+validation separately when a revision contains blocking data-quality failures.
 
 ## Component boundaries
 
@@ -110,8 +110,8 @@ control, and encryption remain deployment responsibilities.
 
 CSV is transparent and diffable, while XLSX is common in engineering handovers.
 Both formats enter the same narrow column contract and rule engine so results
-remain predictable. Configurable column mapping and complex multi-sheet
-workflows are deferred.
+remain predictable. A column mapping renames headers before the contract is
+checked, and is not stored. Complex multi-sheet workflows are deferred.
 
 ### Stable tags as identity
 

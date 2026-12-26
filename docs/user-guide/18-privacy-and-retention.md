@@ -121,7 +121,7 @@ your organisation controls.
 5. **Clear a token from a shared machine** when you finish
    (chapter [17](17-authentication.md)).
 6. **Remember the file travels twice**: once for header inspection when you
-   select it, once when you validate.
+   select it, once when you validate or compare.
 
 ## What the software does not do
 
