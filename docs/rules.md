@@ -34,7 +34,9 @@ The service accepts at most 50,000 non-empty rows, 64 columns, and 32,767
 characters per cell. XLSX input is additionally limited to 2,000 archive
 entries, 100 MiB expanded size, a bounded compression ratio, and a used range
 that does not extend beyond source row 250,000. These are product-safety
-limits, not spreadsheet-format maxima.
+limits, not spreadsheet-format maxima. The used range is the one the sheet
+has: the size that a workbook may state for a sheet is ignored, because it can
+be wrong.
 
 An XLSX formula cell contributes the result the authoring application stored
 for it; the service evaluates nothing. A workbook that stores no result for a

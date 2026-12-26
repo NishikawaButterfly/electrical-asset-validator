@@ -3,17 +3,18 @@ from __future__ import annotations
 import csv
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator
 from dataclasses import dataclass
 from io import BytesIO, StringIO
-from itertools import islice
+from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet._reader import WorkSheetParser
 
 CANONICAL_COLUMNS = [
     "asset_tag",
@@ -43,6 +44,8 @@ MAX_SCANNED_XLSX_ROWS = 250_000
 # way to tell =200*2 the calculation from "=200*2" the text somebody typed,
 # because both arrive as that same string.
 FORMULA_DATA_TYPE = "f"
+
+UNREADABLE_WORKBOOK = "The XLSX workbook could not be read."
 
 
 class DatasetError(ValueError):
@@ -94,17 +97,20 @@ def clean_scalar(value: Any) -> Any | None:
 
 
 def _normalize_numeric(value: Any | None) -> Any | None:
-    if value is None or isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return int(value) if isinstance(value, float) and value.is_integer() else value
-    if not isinstance(value, str):
-        return value
+    """Return a finite number, or the text of anything else, for the rules to report.
+
+    A record is stored as JSON, which has neither a duration nor an infinity,
+    and an XLSX report cannot hold a whole number beyond the range of a float.
+    """
+    if value is None:
+        return None
     try:
         parsed = float(value)
-    except ValueError:
-        return value
-    if not pd.notna(parsed) or parsed in (float("inf"), float("-inf")):
+    except (TypeError, ValueError, OverflowError):
+        return str(value)
+    if not isfinite(parsed):
+        return str(value)
+    if isinstance(value, int):
         return value
     return int(parsed) if parsed.is_integer() else parsed
 
@@ -193,14 +199,69 @@ def _load_xlsx(content: bytes, *, data_only: bool) -> Workbook:
             keep_links=False,
         )
     except Exception as exc:
-        raise DatasetError("The XLSX workbook could not be read.") from exc
+        raise DatasetError(UNREADABLE_WORKBOOK) from exc
 
 
-def _formula_positions(source_row: int, cells: Sequence[Any]) -> list[tuple[int, int]]:
+def _first_sheet_rows(workbook: Workbook) -> Iterator[tuple[int, dict[int, dict[str, Any]]]]:
+    """Yield each row of the first worksheet that has cells: its number, and its cells by column.
+
+    openpyxl's own ``iter_rows`` leaves out cells without a word: those beyond
+    the size that a workbook may state for a sheet, which can be wrong, and
+    those of a row that comes after one with a higher number. So the rows come
+    from its parser instead, and a sheet is read whole or refused. Loading a
+    workbook does not read its sheets, so a damaged one shows only here.
+    """
+    book = cast("Any", workbook)
+    sheet = book.worksheets[0]
+    row_before = 0
+    try:
+        with sheet._get_source() as source:
+            parser = WorkSheetParser(
+                source,
+                sheet._shared_strings,
+                data_only=book.data_only,
+                epoch=book.epoch,
+                date_formats=book._date_formats,
+                timedelta_formats=book._timedelta_formats,
+            )
+            for count, (source_row, cells) in enumerate(parser.parse(), start=1):
+                by_column = {cell["column"]: cell for cell in cells if cell["row"] == source_row}
+                if source_row <= row_before or len(by_column) < len(cells):
+                    raise DatasetError(
+                        "The first XLSX worksheet has a row or a cell out of place at row "
+                        f"{source_row}. Open it in Excel or LibreOffice, check that nothing is "
+                        "missing, and save it again."
+                    )
+                row_before = source_row
+                # A row can have a height and no cells, also far below the data.
+                if count > MAX_SCANNED_XLSX_ROWS or (cells and source_row > MAX_SCANNED_XLSX_ROWS):
+                    raise DatasetError(
+                        "The first XLSX worksheet extends beyond the supported "
+                        f"{MAX_SCANNED_XLSX_ROWS:,} source rows."
+                    )
+                if max(by_column, default=0) > MAX_COLUMNS:
+                    raise DatasetError(f"Files may contain no more than {MAX_COLUMNS} columns.")
+                if by_column:
+                    yield source_row, by_column
+    except DatasetError:
+        raise
+    except Exception as exc:
+        raise DatasetError(UNREADABLE_WORKBOOK) from exc
+
+
+def _row_values(cells: dict[int, dict[str, Any]]) -> list[Any]:
+    """The values of a row from column A to its last cell."""
+    values: list[Any] = [None] * max(cells, default=0)
+    for column, cell in cells.items():
+        values[column - 1] = cell["value"]
+    return values
+
+
+def _formula_positions(source_row: int, cells: dict[int, dict[str, Any]]) -> list[tuple[int, int]]:
     return [
         (source_row, column)
-        for column, cell in enumerate(cells, start=1)
-        if cell.data_type == FORMULA_DATA_TYPE
+        for column, cell in sorted(cells.items())
+        if cell["data_type"] == FORMULA_DATA_TYPE
     ]
 
 
@@ -209,40 +270,27 @@ def _scan_xlsx(
 ) -> tuple[list[Any], list[list[Any]], list[int], list[tuple[int, int]]]:
     """Read the worksheet as it was written, noting where its formulas are.
 
-    Rows arrive as cell objects rather than bare values so that a formula can
-    be told apart by its data type. The values taken from them are the ones
-    ``values_only=True`` would have produced, so a workbook holding no formula
-    is read exactly as it always was.
+    Rows arrive as cells rather than bare values so that a formula can be told
+    apart by its data type.
     """
     workbook = _load_xlsx(content, data_only=False)
     try:
         if not workbook.worksheets:
             raise DatasetError("The XLSX workbook does not contain a worksheet.")
-        sheet = workbook.worksheets[0]
-        if sheet.max_column > MAX_COLUMNS:
-            raise DatasetError(f"Files may contain no more than {MAX_COLUMNS} columns.")
-        if sheet.max_row > MAX_SCANNED_XLSX_ROWS:
-            raise DatasetError(
-                "The first XLSX worksheet extends beyond the supported "
-                f"{MAX_SCANNED_XLSX_ROWS:,} source rows."
-            )
-
-        iterator = sheet.iter_rows(values_only=False)
-        try:
-            header_cells = list(next(iterator))
-        except StopIteration as exc:
-            raise DatasetError("The uploaded file does not contain a header row.") from exc
-
-        header_values = [cell.value for cell in header_cells]
+        iterator = _first_sheet_rows(workbook)
+        first_row, header_cells = next(iterator, (None, {}))
+        header_values = _row_values(header_cells)
         while header_values and clean_scalar(header_values[-1]) is None:
             header_values.pop()
+        if first_row != 1 or not header_values:
+            raise DatasetError("The uploaded file does not contain a header row.")
         width = len(header_values)
-        formula_cells = _formula_positions(1, header_cells[:width])
+        formula_cells = _formula_positions(1, header_cells)
 
         rows: list[list[Any]] = []
         row_numbers: list[int] = []
-        for source_row, cells in enumerate(iterator, start=2):
-            row = [cell.value for cell in cells]
+        for source_row, cells in iterator:
+            row = _row_values(cells)
             if _is_blank_row(row):
                 continue
             overflow = row[width:]
@@ -253,7 +301,7 @@ def _scan_xlsx(
             row = row[:width]
             if len(row) < width:
                 row.extend([None] * (width - len(row)))
-            formula_cells.extend(_formula_positions(source_row, cells[:width]))
+            formula_cells.extend(_formula_positions(source_row, cells))
             rows.append(row)
             row_numbers.append(source_row)
             if len(rows) > MAX_ROWS:
@@ -273,22 +321,22 @@ def _read_cached_values(
     A workbook cannot be read for its formulas and for their results at once,
     so this is a second pass over the same bytes. Only a workbook that holds a
     formula pays for it, and the pass stops at the last row that needs one.
-
-    Both passes pad every row out to the worksheet's column count, so a cell
-    keeps its position between them and can be picked out by column number.
+    Both passes go through the same cells, so each one is there again.
     """
     wanted: dict[int, list[int]] = {}
     for source_row, column in formula_cells:
         wanted.setdefault(source_row, []).append(column)
 
+    last_row = max(wanted)
+
     cached: dict[tuple[int, int], Any] = {}
     workbook = _load_xlsx(content, data_only=True)
     try:
-        sheet = workbook.worksheets[0]
-        scanned = islice(sheet.iter_rows(values_only=True), max(wanted))
-        for source_row, values in enumerate(scanned, start=1):
+        for source_row, cells in _first_sheet_rows(workbook):
             for column in wanted.get(source_row, ()):
-                cached[(source_row, column)] = values[column - 1]
+                cached[(source_row, column)] = cells[column]["value"]
+            if source_row == last_row:
+                break
     finally:
         workbook.close()
     return cached

@@ -169,7 +169,7 @@ def parse_number(value: Any) -> float | None:
         return None
     try:
         parsed = float(value)
-    except (TypeError, ValueError):
+    except (OverflowError, TypeError, ValueError):
         return None
     return parsed if isfinite(parsed) else None
 

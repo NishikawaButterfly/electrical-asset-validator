@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import json
+import re
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from io import BytesIO
+from typing import Any
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH
 
 from electrical_asset_validator.services import ingest
 from electrical_asset_validator.services.ingest import (
@@ -15,9 +21,16 @@ from electrical_asset_validator.services.validation import validate_dataset
 from tests.conftest import (
     FORMULA_RESULTS,
     FORMULA_ROWS,
+    edit_parts,
+    edit_sheet,
+    replace_in_sheet,
     with_cached_values,
+    with_stated_size,
     xlsx_bytes,
 )
+
+PANEL: list[Any] = ["PNL-A", "Main Panel", "panel", "Plant 1", None, None, 400, 0, "active"]
+MOTOR: list[Any] = ["MTR-1", "Motor", "motor", "Plant 1", "PNL-A", "C-01", 400, 15, "active"]
 
 
 def test_csv_headers_are_safely_normalized() -> None:
@@ -121,6 +134,268 @@ def test_a_formula_the_workbook_stored_as_an_error_is_reported_by_the_rules() ->
     assert [(finding.rule, finding.row, finding.field) for finding in findings] == [
         ("INVALID_NUMBER", 3, "power_kw")
     ]
+
+
+@pytest.mark.parametrize("size", [None, "A1", "A1:I2", "A1:C3", "A1:XFD1048576"])
+def test_a_sheet_is_read_whole_whatever_size_the_workbook_states(size: str | None) -> None:
+    """A workbook may state no size, or a wrong one: a program that writes the rows as they
+    come cannot know it at the start, and one that adds rows may leave the old one in place.
+    """
+    content = with_cached_values(xlsx_bytes(FORMULA_ROWS), FORMULA_RESULTS)
+    dataset = parse_dataset("assets.xlsx", content)
+    assert dataset.row_numbers == [2, 3]
+
+    assert parse_dataset("assets.xlsx", with_stated_size(content, size)) == dataset
+
+
+@pytest.mark.parametrize("size", ["A1:BM2", "A1:I2", None])
+def test_columns_beyond_the_limit_are_refused_whatever_size_the_workbook_states(
+    size: str | None,
+) -> None:
+    extra = [f"extra_{number}" for number in range(ingest.MAX_COLUMNS + 1 - len(PANEL))]
+    content = xlsx_bytes([PANEL], header=[*CANONICAL_COLUMNS, *extra])
+
+    with pytest.raises(DatasetError, match="no more than 64 columns"):
+        parse_dataset("assets.xlsx", with_stated_size(content, size))
+
+
+@pytest.mark.parametrize("size", ["A1:I4", "A1:I3", None])
+def test_cells_below_the_last_supported_row_are_refused_whatever_size_the_workbook_states(
+    size: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingest, "MAX_SCANNED_XLSX_ROWS", 3)
+    content = xlsx_bytes([PANEL, [None] * len(PANEL), PANEL])
+
+    with pytest.raises(DatasetError, match="beyond the supported 3 source rows"):
+        parse_dataset("assets.xlsx", with_stated_size(content, size))
+
+
+def test_a_sheet_may_reach_the_last_supported_row_and_column(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ingest, "MAX_SCANNED_XLSX_ROWS", 4)
+    extra = [f"extra_{number}" for number in range(ingest.MAX_COLUMNS - len(PANEL))]
+    content = xlsx_bytes([PANEL, [None], MOTOR], header=[*CANONICAL_COLUMNS, *extra])
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    assert dataset.row_numbers == [2, 4]
+    assert dataset.unexpected_columns == extra
+
+
+@pytest.mark.parametrize("first_row", ["", '<row r="1"/>', '<row r="1"><c r="A1"/></row>'])
+def test_a_sheet_with_a_blank_first_row_has_no_header(first_row: str) -> None:
+    content = xlsx_bytes([CANONICAL_COLUMNS, PANEL], header=[None])
+    content = replace_in_sheet(content, '<row r="1"></row>', first_row)
+
+    with pytest.raises(DatasetError, match="does not contain a header row"):
+        parse_dataset("assets.xlsx", content)
+
+
+def test_a_row_may_end_before_the_last_column() -> None:
+    content = xlsx_bytes([PANEL[:2], PANEL[:1]])
+
+    records = parse_dataset("assets.xlsx", content).records
+
+    assert [record["asset_name"] for record in records] == ["Main Panel", None]
+    assert [record["status"] for record in records] == [None, None]
+
+
+def test_a_value_to_the_right_of_the_header_is_refused() -> None:
+    with pytest.raises(DatasetError, match="row 3 contains data beyond the header columns"):
+        parse_dataset("assets.xlsx", xlsx_bytes([PANEL, [*MOTOR, "a note"]]))
+
+
+def test_a_stored_result_is_read_from_the_cell_of_its_formula() -> None:
+    """Also when a blank row comes before it."""
+    rows = [PANEL, [None], FORMULA_ROWS[1]]
+    content = with_cached_values(xlsx_bytes(rows), {"G4": "690", "H4": "15"})
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    assert dataset.row_numbers == [2, 4]
+    assert dataset.records[1]["voltage_v"] == 690
+    assert dataset.records[1]["power_kw"] == 15
+
+
+@pytest.mark.parametrize("epoch", [WINDOWS_EPOCH, MAC_EPOCH], ids=["1900", "1904"])
+def test_a_date_is_read_by_the_calendar_of_its_workbook(epoch: datetime) -> None:
+    workbook = load_workbook(BytesIO(xlsx_bytes([PANEL])))
+    workbook.epoch = epoch
+    workbook.worksheets[0]["B2"] = datetime(2026, 1, 2)
+    output = BytesIO()
+    workbook.save(output)
+
+    records = parse_dataset("assets.xlsx", output.getvalue()).records
+
+    assert records[0]["asset_name"] == "2026-01-02T00:00:00"
+
+
+def test_a_text_is_read_from_the_table_that_cells_share() -> None:
+    """Excel keeps texts there. openpyxl, which writes the workbooks of these tests, does not."""
+    content = xlsx_bytes([PANEL])
+    shared = replace_in_sheet(
+        content, 't="inlineStr"><is><t>Main Panel</t></is>', 't="s"><v>1</v>'
+    )
+    table = (
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        "<si><t>Another</t></si><si><t>Main Panel</t></si></sst>"
+    )
+    kind = "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"
+    listed = f'<Override PartName="/xl/sharedStrings.xml" ContentType="{kind}"/></Types>'
+    shared = edit_parts(
+        shared,
+        {
+            "xl/sharedStrings.xml": lambda _: table,
+            "[Content_Types].xml": lambda types: types.replace("</Types>", listed),
+        },
+    )
+
+    assert parse_dataset("assets.xlsx", shared) == parse_dataset("assets.xlsx", content)
+
+
+def test_only_the_first_sheet_is_read() -> None:
+    content = xlsx_bytes([PANEL])
+    workbook = load_workbook(BytesIO(content))
+    workbook.create_sheet("Notes").append(["Checked on site"])
+    output = BytesIO()
+    workbook.save(output)
+
+    assert parse_dataset("assets.xlsx", output.getvalue()) == parse_dataset("assets.xlsx", content)
+
+
+@pytest.mark.parametrize("number", [1_048_576, 99_999_999_999])
+def test_a_row_without_cells_far_below_the_register_is_no_data(number: int) -> None:
+    """A workbook can keep the height of the last row of the grid."""
+    content = xlsx_bytes([PANEL])
+    dataset = parse_dataset("assets.xlsx", content)
+
+    row = f'<row r="{number}" ht="12.8"/></sheetData>'
+    assert parse_dataset("assets.xlsx", replace_in_sheet(content, "</sheetData>", row)) == dataset
+
+
+def test_a_row_with_cells_far_below_the_register_is_refused() -> None:
+    row = '<row r="250001"><c r="A250001"><v>1</v></c></row></sheetData>'
+    content = replace_in_sheet(xlsx_bytes([PANEL]), "</sheetData>", row)
+
+    with pytest.raises(DatasetError, match="beyond the supported 250,000 source rows"):
+        parse_dataset("assets.xlsx", content)
+
+
+def test_rows_without_cells_count_towards_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """They take time to read, and a small file can hold many."""
+    monkeypatch.setattr(ingest, "MAX_SCANNED_XLSX_ROWS", 4)
+    rows = "".join(f'<row r="{number}" ht="12.8"/>' for number in (3, 4, 5))
+    content = replace_in_sheet(xlsx_bytes([PANEL]), "</sheetData>", f"{rows}</sheetData>")
+
+    with pytest.raises(DatasetError, match="beyond the supported 4 source rows"):
+        parse_dataset("assets.xlsx", content)
+
+
+def _backwards(sheet_xml: str) -> str:
+    """Write the cells of each row from the last column to the first."""
+
+    def turn(row: re.Match[str]) -> str:
+        return row[1] + "".join(reversed(re.findall(r"<c .*?</c>", row[2]))) + "</row>"
+
+    return re.sub(r"(<row [^>]*>)(.*?)</row>", turn, sheet_xml)
+
+
+def test_the_cells_of_a_row_are_read_in_any_order() -> None:
+    content = xlsx_bytes([PANEL, MOTOR])
+    dataset = parse_dataset("assets.xlsx", content)
+    assert parse_dataset("assets.xlsx", edit_sheet(content, _backwards)) == dataset
+
+    with_a_note = edit_sheet(xlsx_bytes([PANEL, [*MOTOR, "a note"]]), _backwards)
+    with pytest.raises(DatasetError, match="row 3 contains data beyond the header columns"):
+        parse_dataset("assets.xlsx", with_a_note)
+
+
+def _swap_the_last_rows(sheet_xml: str) -> str:
+    second, third = re.findall(r'<row r="[23]">.*?</row>', sheet_xml)
+    return sheet_xml.replace(second + third, third + second)
+
+
+@pytest.mark.parametrize(
+    ("row", "edit"),
+    [
+        (2, _swap_the_last_rows),
+        (2, lambda sheet_xml: re.sub(r'(r="[A-I]?)3"', r'\g<1>2"', sheet_xml)),
+        (3, lambda sheet_xml: sheet_xml.replace('r="B3"', 'r="A3"')),
+        (3, lambda sheet_xml: sheet_xml.replace('r="A3"', 'r="A4"')),
+        (0, lambda sheet_xml: sheet_xml.replace('<row r="1">', '<row r="0">')),
+    ],
+    ids=["a lower row later", "a row twice", "a cell twice", "a cell of another row", "row 0"],
+)
+def test_a_row_or_a_cell_out_of_place_is_refused(row: int, edit: Callable[[str], str]) -> None:
+    """openpyxl would leave out one of the two, or put it where it is not."""
+    content = edit_sheet(xlsx_bytes([PANEL, MOTOR]), edit)
+
+    with pytest.raises(DatasetError, match=f"out of place at row {row}[.]"):
+        parse_dataset("assets.xlsx", content)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("</sheetData>", "<row"),
+        ('r="A2"', 'r="??"'),
+        (' t="n"><v>400</v>', ' t="s"><v>99</v>'),
+        (' t="n"><v>400</v>', ' t="b"><v>yes</v>'),
+        ("<v>400</v>", "<v>NaN</v>"),
+    ],
+    ids=["XML cut short", "no such cell", "no such text", "no boolean", "no number"],
+)
+def test_a_sheet_that_cannot_be_read_is_refused(old: str, new: str) -> None:
+    """The workbook opens and its sheet does not: openpyxl reads the rows later."""
+    content = replace_in_sheet(xlsx_bytes([PANEL]), old, new)
+
+    with pytest.raises(DatasetError, match="could not be read"):
+        parse_dataset("assets.xlsx", content)
+
+
+def test_a_stored_result_that_cannot_be_read_is_refused() -> None:
+    content = with_cached_values(xlsx_bytes(FORMULA_ROWS), {**FORMULA_RESULTS, "G3": "NaN"})
+
+    with pytest.raises(DatasetError, match="could not be read"):
+        parse_dataset("assets.xlsx", content)
+
+
+@pytest.mark.parametrize(
+    ("stored", "read"),
+    [("1e999", "inf"), ("-1e999", "-inf"), ("9" * 400, "9" * 400)],
+    ids=["infinity", "minus infinity", "400 digits"],
+)
+def test_a_number_out_of_range_is_reported_by_the_rules(stored: str, read: object) -> None:
+    content = replace_in_sheet(xlsx_bytes([PANEL]), "<v>400</v>", f"<v>{stored}</v>")
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    assert dataset.records[0]["voltage_v"] == read
+    # The database stores the rows as JSON, which has no infinity.
+    json.dumps(dataset.records, allow_nan=False)
+    findings = validate_dataset(dataset).findings
+    assert [(item.rule, item.field) for item in findings] == [("INVALID_NUMBER", "voltage_v")]
+
+
+def test_a_whole_number_keeps_its_digits() -> None:
+    """A float holds about sixteen of them."""
+    content = replace_in_sheet(xlsx_bytes([PANEL]), "<v>400</v>", "<v>12345678901234567890</v>")
+
+    records = parse_dataset("assets.xlsx", content).records
+
+    assert records[0]["voltage_v"] == 12345678901234567890
+
+
+def test_a_duration_in_a_numeric_column_is_reported_by_the_rules() -> None:
+    """A cell formatted as [h]:mm holds a duration."""
+    content = xlsx_bytes([[*PANEL[:6], timedelta(hours=30), *PANEL[7:]]])
+
+    dataset = parse_dataset("assets.xlsx", content)
+
+    assert dataset.records[0]["voltage_v"] == "1 day, 6:00:00"
+    findings = validate_dataset(dataset).findings
+    assert [(item.rule, item.field) for item in findings] == [("INVALID_NUMBER", "voltage_v")]
 
 
 def test_blank_csv_lines_do_not_shift_source_row_numbers() -> None:
