@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A release has files to install it without Docker: the server, its packages with
+  their hashes, and the built page. Checksums, two lists of packages and a signed
+  provenance come with them. [Releases](docs/releases.md) says how to install and
+  check them.
 - A rule finds the boards that supply each other in a loop, `SUPPLY_LOOP`. One
   finding gives the path with its rows. A board that names itself is an error, and a
   longer loop is a warning. No rule noticed them (#87).

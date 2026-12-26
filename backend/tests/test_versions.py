@@ -6,17 +6,18 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
 REPOSITORY = BACKEND.parent
-WORKFLOW = REPOSITORY / ".github" / "workflows" / "ci.yml"
+WORKFLOWS = sorted((REPOSITORY / ".github" / "workflows").glob("*.yml"))
 DOCKERFILES = (
     REPOSITORY / "Dockerfile",
     BACKEND / "Dockerfile",
     REPOSITORY / "frontend" / "Dockerfile",
 )
-# CI reads the uv release from this line of backend/Dockerfile with sed, so
-# the line has to keep this exact form: the release, then the image digest.
+# The workflows read the uv release from this line of backend/Dockerfile with
+# sed, so the line has to keep this exact form: the release, then the image
+# digest.
 UV_STAGE = re.compile(r"FROM ghcr\.io/astral-sh/uv:([0-9][0-9.]*)@sha256:[0-9a-f]{64} AS uv")
-# A step of the CI workflow that uses an action: the action, what it is
-# named by, and the rest of the line.
+# A step of a workflow that uses an action: the action, what it is named by,
+# and the rest of the line.
 USES = re.compile(r"^\s+(?:- )?uses: ([^@\s]+)@(\S+)(.*)$", flags=re.MULTILINE)
 
 
@@ -31,10 +32,14 @@ def image_tags(image: str) -> list[str]:
     ]
 
 
+def workflow_text() -> str:
+    """Return the text of every workflow, one after the other."""
+    return "\n".join(workflow.read_text(encoding="utf-8") for workflow in WORKFLOWS)
+
+
 def workflow_values(key: str) -> list[str]:
-    """Return every value the CI workflow gives to a setup action input."""
-    text = WORKFLOW.read_text(encoding="utf-8")
-    return re.findall(rf'^\s+{key}: "?([0-9][0-9.]*)"?$', text, flags=re.MULTILINE)
+    """Return every value that a workflow gives to a setup action input."""
+    return re.findall(rf'^\s+{key}: "?([0-9][0-9.]*)"?$', workflow_text(), flags=re.MULTILINE)
 
 
 def release_line(version: str, parts: int) -> str:
@@ -58,7 +63,7 @@ def test_node_is_one_major_release_everywhere() -> None:
 
 
 def test_python_is_one_minor_release_everywhere() -> None:
-    """The images and the CI job that tests the backend run the same Python."""
+    """The images and the workflows run the same Python."""
     places = {
         "python images": {release_line(tag, 2) for tag in image_tags("python")},
         "setup-python": {release_line(value, 2) for value in workflow_values("python-version")},
@@ -88,7 +93,7 @@ def test_every_action_is_pinned_to_the_commit_of_a_release() -> None:
     Dependabot rewrites along with the commit, and one action is named the
     same way in every step."""
     pins: dict[str, set[tuple[str, str]]] = {}
-    for action, ref, comment in USES.findall(WORKFLOW.read_text(encoding="utf-8")):
+    for action, ref, comment in USES.findall(workflow_text()):
         assert re.fullmatch(r"[0-9a-f]{40}", ref), (action, ref)
         assert re.fullmatch(r" # v\d+\.\d+\.\d+", comment), (action, comment)
         pins.setdefault(action, set()).add((ref, comment))

@@ -60,6 +60,9 @@ image = ["pip>=26.2"]
 # What the images build the project's wheel with: [build-system].requires,
 # locked with its hashes like everything an image installs.
 build = ["setuptools>=84.1"]
+# What lists the packages of the server for the files of a release. Only the
+# workflow that builds those files installs it.
+release = ["cyclonedx-bom>=9.0.2,<10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
