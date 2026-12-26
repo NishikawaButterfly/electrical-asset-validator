@@ -194,3 +194,12 @@ async def test_an_update_that_fails_leaves_the_database_as_it_was(tmp_path: Path
         async with started(path):
             pass
     assert dump(path) == before
+
+
+def test_ci_runs_the_backup_commands_of_the_readme() -> None:
+    repository = Path(__file__).resolve().parents[2]
+    readme = (repository / "README.md").read_text(encoding="utf-8").splitlines()
+    workflow = (repository / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    commands = [line for line in readme if "backup.sql" in line]
+    assert ["pg_dump" in command for command in commands] == [True, False]
+    assert set(commands) <= {line.strip() for line in workflow.splitlines()}

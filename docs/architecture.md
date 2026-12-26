@@ -182,8 +182,9 @@ regenerates a compiled file only from a `.in` source.
   local workstation.
 - The application does not configure TLS, authentication, backups, or log
   aggregation.
-- Schema migration and backup procedures should be established before a
-  production deployment.
+- The backend updates the tables of an older database at start, with the
+  Alembic revisions in its package, in one transaction. It makes no backup:
+  a backup procedure should be established before a production deployment.
 
 ## Extension points
 
