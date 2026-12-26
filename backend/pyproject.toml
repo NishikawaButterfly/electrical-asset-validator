@@ -21,7 +21,7 @@ authors = [{ name = "Electrical Asset Validator contributors" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "openpyxl>=3.1,<4",
-  "pandas>=2.2,<3",
+  "pandas>=2.2,<4",
   # Pillow is not imported here: reportlab requires it, and openpyxl uses it
   # to open images embedded in an uploaded workbook's chartsheets, even in
   # read-only mode. Every release before 13.0.0 has published security
