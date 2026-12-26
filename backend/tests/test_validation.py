@@ -212,6 +212,56 @@ def test_finding_output_is_bounded(
     assert outcome.issues_truncated is True
 
 
+@pytest.mark.parametrize(
+    ("location", "message"),
+    [
+        ("Plant  Room   A", "Remove repeated whitespace from 'location'."),
+        ("plant room a", "Use a consistent spelling for 'location'."),
+        ("plant  room a", "Use a consistent spelling for 'location'."),
+    ],
+)
+def test_a_cell_gets_one_warning_whose_suggestion_corrects_it(location: str, message: str) -> None:
+    rows = rows_located_in(["Plant Room A", "Plant Room A", location])
+
+    outcome = validate_dataset(parse_dataset("rooms.csv", csv_bytes(rows)))
+
+    assert outcome.findings == [
+        Finding(
+            severity="warning",
+            rule="NAMING_NORMALIZATION",
+            row=4,
+            asset_tag="AST-00002",
+            field="location",
+            message=message,
+            suggestion="Plant Room A",
+        )
+    ]
+    # One warning costs three points, and three rows can lose thirty.
+    assert outcome.quality_score == 90
+
+
+def test_repeated_whitespace_does_not_hide_a_possible_typo() -> None:
+    rows = rows_located_in(["Plant Room A", "Plant Room A", "Plant  Roon A"])
+
+    outcome = validate_dataset(parse_dataset("rooms.csv", csv_bytes(rows)))
+
+    assert [(finding.rule, finding.suggestion) for finding in outcome.findings] == [
+        ("NAMING_NORMALIZATION", "Plant Roon A"),
+        ("POSSIBLE_TYPO", "Plant Room A"),
+    ]
+
+
+def test_repeated_whitespace_in_a_name_is_reported() -> None:
+    rows = rows_located_in(["Plant Room A"])
+    rows[0]["asset_name"] = "Main   panel"
+
+    outcome = validate_dataset(parse_dataset("rooms.csv", csv_bytes(rows)))
+
+    assert [(finding.field, finding.suggestion) for finding in outcome.findings] == [
+        ("asset_name", "Main panel")
+    ]
+
+
 def test_numbered_rooms_are_not_typos_of_each_other() -> None:
     # Half the rooms hold one load and half hold two. Four of the eight blocks
     # have no room with two.
