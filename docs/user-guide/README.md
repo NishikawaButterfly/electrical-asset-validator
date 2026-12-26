@@ -1,6 +1,6 @@
 # Electrical Asset Validator — User Manual
 
-**Documents version 0.2.0.**
+**Documents version 0.3.0.**
 
 This manual explains what you can do with Electrical Asset Validator and how to
 perform each operation correctly. It assumes you have never seen the source code
@@ -70,7 +70,7 @@ single register from first upload to the evidence a handover meeting asks for.
 ## About the examples
 
 Every message, number, score, and refusal quoted in this manual was produced by
-running version 0.2.0 and copying what came back. Nothing is transcribed from the
+running version 0.3.0 and copying what came back. Nothing is transcribed from the
 rule tables or inferred from the code. Where the engine's behaviour surprised the
 author, the manual says so rather than tidying it up.
 

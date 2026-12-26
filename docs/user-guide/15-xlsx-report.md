@@ -37,7 +37,7 @@ register:
 | Errors | `6` |
 | Warnings | `4` |
 | Information | `0` |
-| Software version | `0.2.0` |
+| Software version | `0.3.0` |
 
 Three of these need a word. **Created at** is when the validation ran, in UTC, in
 full ISO form with a trailing `Z`. The PDF report shows the same time to the
