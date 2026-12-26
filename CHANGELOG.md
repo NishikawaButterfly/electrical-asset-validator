@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A rule finds the boards that supply each other in a loop, `SUPPLY_LOOP`. One
+  finding gives the path with its rows. A board that names itself is an error, and a
+  longer loop is a warning. No rule noticed them (#87).
 - A column mapping can be saved under a name and applied to a later file, in both
   tabs of the page. The panel offers a saved mapping that fits the file and names
   the headers that the file lacks. The API has `GET`, `POST` and

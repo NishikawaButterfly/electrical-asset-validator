@@ -33,8 +33,9 @@ how the value is shown. The examples below leave it out.
 | 16 | [`PANEL_LOCATION_MISMATCH`](#16-panel_location_mismatch) | warning | Supply |
 | 17 | [`DUPLICATE_CIRCUIT_REFERENCE`](#17-duplicate_circuit_reference) | warning | Supply |
 | 18 | [`CIRCUIT_REFERENCE_FORMAT`](#18-circuit_reference_format) | warning | Supply |
-| 19 | [`FINDING_LIMIT_REACHED`](#19-finding_limit_reached) | warning | The result |
-| 20 | [`TYPO_CHECK_INCOMPLETE`](#20-typo_check_incomplete) | info | The result |
+| 19 | [`SUPPLY_LOOP`](#19-supply_loop) | error / warning | Supply |
+| 20 | [`FINDING_LIMIT_REACHED`](#20-finding_limit_reached) | warning | The result |
+| 21 | [`TYPO_CHECK_INCOMPLETE`](#21-typo_check_incomplete) | info | The result |
 
 ---
 
@@ -597,7 +598,38 @@ before pasting it back.
 
 ---
 
-## 19. `FINDING_LIMIT_REACHED`
+## 19. `SUPPLY_LOOP`
+
+**Severity:** error for an asset that names itself, warning for a longer loop ·
+**Field:** `panel_tag`
+
+**Checks** that the way up from an asset, from each `panel_tag` to the next, does not
+come back to where it was. There is one finding for each loop, on its first row. An
+asset that is only fed from a loop is not named.
+
+```
+The asset names itself as its panel.
+```
+
+```
+The supply goes round in a loop, each asset fed from the next: DB-1 (row 3) → DB-3 (row 5) → DB-2 (row 4) → DB-1.
+```
+
+A loop of more than ten assets gives the first ten and says how many more there are.
+
+**Why it matters.** Each row names a panel that is in the register, so every other
+supply rule passes. But an asset has one `panel_tag`, so nothing in a loop leads back
+to a source, and nobody can tell from the register what feeds it.
+
+**How to fix.** Follow the path on the single-line diagram. In most loops one row names
+a board that it feeds, instead of the one that feeds it. If the first board is fed from
+outside the register, leave its `panel_tag` empty. A ring main can be drawn as a loop,
+but the register has room for one supply only: give each board its normal feed, and
+note the open point elsewhere.
+
+---
+
+## 20. `FINDING_LIMIT_REACHED`
 
 **Severity:** warning · **Field:** none · **Row:** none
 
@@ -620,7 +652,7 @@ were two warnings on each of 6,000 rows, all fixed by one change. See chapter
 
 ---
 
-## 20. `TYPO_CHECK_INCOMPLETE`
+## 21. `TYPO_CHECK_INCOMPLETE`
 
 **Severity:** info · **Field:** none · **Row:** none
 

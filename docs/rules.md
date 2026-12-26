@@ -79,6 +79,7 @@ as missing values.
 | `PANEL_LOCATION_MISMATCH` | `panel_tag`, `location` | warning | A parent/child location relationship is inconsistent and should be reviewed. |
 | `DUPLICATE_CIRCUIT_REFERENCE` | `panel_tag`, `circuit_ref` | warning | More than one asset claims the same panel and circuit combination. |
 | `CIRCUIT_REFERENCE_FORMAT` | `circuit_ref` | warning | The circuit reference does not follow the accepted format. |
+| `SUPPLY_LOOP` | `panel_tag` | error for an asset that names itself; warning for a longer loop | The panel references lead from an asset back to itself. One finding gives the path. |
 
 The accepted statuses are:
 
