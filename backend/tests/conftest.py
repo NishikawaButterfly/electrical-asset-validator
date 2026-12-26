@@ -25,6 +25,8 @@ FORMULA_ROWS: list[list[Any]] = [
 ]
 # What a spreadsheet application would have stored for each of those formulas.
 FORMULA_RESULTS = {"G2": "400", "G3": "400", "H3": "15"}
+# A formula whose result is an empty text: a cell that shows nothing.
+EMPTY_FORMULA = '=IF(Z1="","",Z1)'
 
 
 def csv_bytes(rows: list[dict[str, Any]]) -> bytes:
@@ -128,9 +130,11 @@ def with_cached_values(content: bytes, cached: dict[str, str]) -> bytes:
 
     def edit(sheet_xml: str) -> str:
         for reference, value in cached.items():
-            # A cached result that is a spreadsheet error carries t="e"; anything
-            # else is a plain number, which is the default and needs no attribute.
-            cell_type = ' t="e"' if value.startswith("#") else ""
+            # A cached result that is a spreadsheet error carries t="e", and a
+            # blank text t="str"; anything else here is a plain number, which is
+            # the default and needs no attribute.
+            blank = not value.strip()
+            cell_type = ' t="str"' if blank else ' t="e"' if value.startswith("#") else ""
             pattern = re.compile(rf'<c r="{reference}"([^>]*)>(\s*<f>.*?</f>\s*)<v\s*/>')
             sheet_xml, replaced = pattern.subn(
                 rf'<c r="{reference}"\g<1>{cell_type}>\g<2><v>{value}</v>', sheet_xml
