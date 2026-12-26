@@ -1,0 +1,253 @@
+"""The text of the PDF report, read back from the file."""
+
+# ruff: noqa: RUF001 -- letters of other scripts are what these tests are about
+
+from __future__ import annotations
+
+import hashlib
+import sys
+import tomllib
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from httpx import AsyncClient
+from openpyxl import load_workbook
+
+from electrical_asset_validator.models import ValidationIssue, ValidationRun
+from electrical_asset_validator.services.reports import build_excel_report, build_pdf_report
+
+from .conftest import csv_bytes, rows_located_in
+from .pdf_reader import read_pdf
+
+BACKEND = Path(__file__).resolve().parents[1]
+PACKAGE = BACKEND / "src" / "electrical_asset_validator"
+FONTS = PACKAGE / "fonts"
+CHAPTER = BACKEND.parent / "docs" / "user-guide" / "14-pdf-report.md"
+
+NOTE = (
+    "This PDF cannot show some characters of the register and prints \N{REPLACEMENT CHARACTER} "
+    "in their place; the XLSX report preserves the accepted source values."
+)
+NAMES = {
+    "Polish": "Rozdzielnia główna żółta",
+    "Czech": "Rozvaděč č. 3 příruční",
+    "Romanian": "Stație pompe încălzire",
+    "Turkish": "Ana dağıtım ışık şalter",
+    "Vietnamese": "Tủ điện tổng",
+    "Greek": "Κύριος πίνακας",
+    "Russian": "Главный щит",
+    "Ukrainian": "Щит освітлення ґанку",
+}
+
+
+def validation(
+    *suggestions: str, filename: str = "register.csv", asset_tag: str = "PNL-A"
+) -> ValidationRun:
+    """Return a stored run with one finding for each suggestion."""
+    return ValidationRun(
+        id="0a0b7205-fa0b-44be-b575-9bcb44fb51af",
+        filename=filename,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        quality_score=100,
+        total_rows=1,
+        valid_rows=1,
+        issue_count=len(suggestions),
+        returned_issue_count=len(suggestions),
+        issues_truncated=False,
+        error_count=0,
+        warning_count=len(suggestions),
+        info_count=0,
+        records=[],
+        issues=[
+            ValidationIssue(
+                severity="warning",
+                rule="NAMING_NORMALIZATION",
+                row_number=number,
+                asset_tag=asset_tag,
+                field="location",
+                message="Remove repeated whitespace from 'location'.",
+                suggestion=suggestion,
+            )
+            for number, suggestion in enumerate(suggestions, start=2)
+        ],
+    )
+
+
+def blocks(*suggestions: str, filename: str = "register.csv") -> list[str]:
+    return read_pdf(build_pdf_report(validation(*suggestions, filename=filename))).blocks
+
+
+@pytest.mark.anyio
+async def test_names_in_each_script_can_be_read_back_from_the_pdf(client: AsyncClient) -> None:
+    rows = rows_located_in([name.replace(" ", "  ", 1) for name in NAMES.values()])
+    created = await client.post(
+        "/api/v1/validations",
+        files={"file": ("Główny щит.csv", csv_bytes(rows), "text/csv")},
+    )
+    report = await client.get(created.json()["download_urls"]["pdf"])
+
+    text = read_pdf(report.content)
+
+    assert [name for name in NAMES.values() if name not in text.blocks] == []
+    assert any(block.startswith("Source: Główny щит.csv ") for block in text.blocks)
+    assert NOTE not in text.blocks
+
+
+@pytest.mark.parametrize("suggestions", [(), ("Главный щит", "配电室")])
+def test_every_font_that_the_pdf_names_is_in_the_file(suggestions: tuple[str, ...]) -> None:
+    fonts = read_pdf(build_pdf_report(validation(*suggestions))).fonts
+
+    assert {font.name.partition("+")[2] for font in fonts} == {"DejaVuSans", "DejaVuSans-Bold"}
+    assert [font.name for font in fonts if not font.file] == []
+
+
+@pytest.mark.parametrize(
+    ("text", "printed"),
+    [
+        ("Hall 配电室", "Hall \ufffd\ufffd\ufffd"),
+        ("Hall のカ", "Hall \ufffd\ufffd"),
+        ("Hall 전기실", "Hall \ufffd\ufffd\ufffd"),
+        # The font has letters for these two, and they would come out in
+        # reverse and, in Arabic, not joined.
+        ("Hall לוח", "Hall \ufffd\ufffd\ufffd"),
+        ("Hall لوحة ٣", "Hall \ufffd\ufffd\ufffd\ufffd \ufffd"),
+        # A sign that Arabic writes around a number.
+        ("Hall \u0600 1", "Hall \ufffd 1"),
+        ("Hall कमरा", "Hall \ufffd\ufffd\ufffd\ufffd"),
+        # The font has the letters and the marks of Lao, not a place for the marks.
+        ("Hall ຕູ", "Hall ຕ\ufffd"),
+        # The font has this face and this letter, and reportlab writes a wrong
+        # Unicode value for a character outside the basic plane.
+        ("Hall 😀 𝔸", "Hall \ufffd \ufffd"),
+        ("Hall 🏭", "Hall \ufffd"),
+        ("Hall\x07 A", "Hall\ufffd A"),
+        # Private use: the font gives the code a glyph of its own.
+        ("Hall \uf400", "Hall \ufffd"),
+    ],
+)
+def test_text_that_the_pdf_cannot_show_is_marked_and_noted(text: str, printed: str) -> None:
+    report = blocks("Main panel", text)
+
+    assert printed in report
+    assert report.count(NOTE) == 1
+
+
+def test_an_asset_tag_is_shown_or_marked_like_any_other_text() -> None:
+    shown = read_pdf(build_pdf_report(validation("Main panel", asset_tag="ЩИТ-1"))).blocks
+    marked = read_pdf(build_pdf_report(validation("Main panel", asset_tag="配电-1"))).blocks
+
+    assert "ЩИТ-1" in shown
+    assert NOTE not in shown
+    assert "\ufffd\ufffd-1" in marked
+    assert marked.count(NOTE) == 1
+
+
+def test_a_name_that_the_pdf_cannot_show_stays_in_the_xlsx_report() -> None:
+    workbook = load_workbook(BytesIO(build_excel_report(validation("配电室", "لوحة"))))
+
+    assert [workbook["Issues"][f"G{row}"].value for row in (2, 3)] == ["配电室", "لوحة"]
+
+
+def test_the_note_covers_the_file_name_of_a_clean_register() -> None:
+    report = blocks(filename="配电室.csv")
+
+    assert "No issues were found." in report
+    assert report.count(NOTE) == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "printed"),
+    [
+        ("Größe 20 °C ±5 % – 3×16 mm² Ω €", "Größe 20 °C ±5 % – 3×16 mm² Ω €"),
+        ("Գլխավոր მთავარი", "Գլխավոր მთავარი"),
+        # What only says how the text around it is set has nothing to show.
+        ("⚡\ufe0f Room", "⚡ Room"),
+        ("Haupt\u00adver\u034fteiler\u200b 1\ufeff", "Hauptverteiler 1"),
+        ("Hall\u00a01\u3000A\tB\x85C", "Hall 1 A B C"),
+        ("Bad \ufffd byte", "Bad \ufffd byte"),
+        # There is no single letter for this vowel with a stress mark, nor for
+        # this letter with a stroke.
+        ("Гла\u0301вный", "Гла\u0301вный"),
+        ("k\u0335 factor", "k\u0335 factor"),
+    ],
+)
+def test_text_that_the_font_covers_gets_no_note(text: str, printed: str) -> None:
+    report = blocks(text)
+
+    assert printed in report
+    assert NOTE not in report
+
+
+@pytest.mark.parametrize("name", NAMES.values())
+def test_a_letter_and_its_mark_are_drawn_as_one_letter(name: str) -> None:
+    decomposed = unicodedata.normalize("NFD", name)
+    run = validation(decomposed)
+
+    assert name in read_pdf(build_pdf_report(run)).blocks
+    workbook = load_workbook(BytesIO(build_excel_report(run)))
+    assert workbook["Issues"]["G2"].value == decomposed
+    assert run.issues[0].suggestion == decomposed
+
+
+def test_a_long_value_is_cut_at_500_letters_and_not_at_500_codes() -> None:
+    letters = "é" * 500
+
+    (cell,) = [block for block in blocks(unicodedata.normalize("NFD", letters)) if "ééé" in block]
+    assert cell.replace(" ", "") == letters
+
+    (cell,) = [block for block in blocks(letters + "é") if "ééé" in block]
+    assert cell.replace(" ", "") == "é" * 499 + "…"
+
+
+def test_reports_built_at_the_same_time_hold_the_same_glyphs() -> None:
+    """The API builds each report in a thread, and the threads share the fonts."""
+    runs = [validation(*(name[start:] for name in NAMES.values())) for start in range(4)]
+    alone = [[font.file for font in read_pdf(build_pdf_report(run)).fonts] for run in runs]
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        with ThreadPoolExecutor(max_workers=len(runs)) as threads:
+            reports = list(threads.map(build_pdf_report, runs * 5))
+    finally:
+        sys.setswitchinterval(interval)
+
+    assert [[font.file for font in read_pdf(report).fonts] for report in reports] == alone * 5
+
+
+def test_the_fonts_are_the_ones_that_the_package_states() -> None:
+    lines = (FONTS / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    stated = {name: digest for digest, name in (line.split() for line in lines)}
+
+    assert stated == {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in FONTS.glob("*.ttf")
+    }
+    assert stated.keys() == {"DejaVuSans.ttf", "DejaVuSans-Bold.ttf"}
+    for name in stated:
+        assert "Version 2.37".encode("utf-16-be") in (FONTS / name).read_bytes()
+    assert "Bitstream" in (FONTS / "LICENSE").read_text(encoding="utf-8")
+    origin = (FONTS / "README.md").read_text(encoding="utf-8")
+    assert "dejavu-fonts/dejavu-fonts/releases/download/version_2_37/" in origin
+
+
+def test_the_wheel_takes_the_fonts_and_their_licence() -> None:
+    """setuptools leaves out a file that is not Python unless it is asked for."""
+    pyproject = tomllib.loads((BACKEND / "pyproject.toml").read_text(encoding="utf-8"))
+    (patterns,) = pyproject["tool"]["setuptools"]["package-data"].values()
+    taken = {path.name for pattern in patterns for path in PACKAGE.glob(pattern)}
+
+    assert taken == {"DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "LICENSE", "README.md", "SHA256SUMS"}
+
+
+def test_the_manual_says_which_scripts_the_pdf_shows() -> None:
+    chapter = CHAPTER.read_text(encoding="utf-8")
+    _, heading, section = chapter.partition("\n## Which scripts it shows\n")
+    section = " ".join(section.partition("\n## ")[0].replace("\n>", "\n").split())
+
+    assert heading
+    assert "Latin, Greek and Cyrillic" in section
+    assert "Chinese" in section
+    assert NOTE in section
