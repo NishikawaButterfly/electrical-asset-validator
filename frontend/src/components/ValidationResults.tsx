@@ -21,6 +21,14 @@ function formatDate(value: string): string {
       }).format(date);
 }
 
+function describeRun(result: ValidationResult): string {
+  const date = new Date(result.created_at);
+  const time = Number.isNaN(date.getTime())
+    ? result.created_at
+    : `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  return `Run at ${time}, software version ${result.software_version ?? "not recorded"}`;
+}
+
 function scoreTone(score: number): string {
   if (score >= 90) return "excellent";
   if (score >= 75) return "good";
@@ -49,6 +57,7 @@ export function ValidationResults({
             <p className="eyebrow">Validation complete</p>
             <h2 id="validation-results-title">{result.filename}</h2>
             <p>Completed {formatDate(result.created_at)}</p>
+            <p>{describeRun(result)}</p>
           </div>
           <div className="report-actions">
             <button
