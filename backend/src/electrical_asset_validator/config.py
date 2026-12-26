@@ -6,6 +6,8 @@ from typing import Annotated
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from . import __version__
+
 
 class Settings(BaseSettings):
     """Runtime configuration loaded from environment variables."""
@@ -18,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Electrical Asset Validator API"
-    app_version: str = "0.2.0"
+    app_version: str = __version__
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./electrical_asset_validator.db"
     max_upload_mb: int = Field(default=10, ge=1, le=100)

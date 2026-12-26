@@ -531,6 +531,8 @@ column mappings so a recurring format only has to be mapped once.
 Asynchronous processing for registers too big for the current limits would
 come after that. No promises on timing.
 
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
+
 ## License
 
 Released under the [MIT License](LICENSE).
