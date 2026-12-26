@@ -19,7 +19,7 @@ paperwork, not in the tool.
 
 ## Errors
 
-Nine rules can produce an error. They fall into three groups.
+Eight rules can produce an error. They fall into three groups.
 
 **The file's shape is wrong.** `MISSING_COLUMN` — a canonical column is absent.
 This one is different from every other finding: it sets the score to zero, marks
@@ -45,7 +45,7 @@ is not a good gate; chapter [7](07-quality-score.md) explains why.
 
 ## Warnings
 
-Nine rules can produce a warning, and they are not all the same kind of thing.
+Eleven rules can produce a warning, and they are not all the same kind of thing.
 It helps to sort them by how likely they are to mean a genuine defect.
 
 **Usually a real problem.** `UNKNOWN_PANEL_REFERENCE` — a load points at a board
@@ -71,19 +71,24 @@ are about consistency, and they are the ones to look at when the score is low bu
 nothing is actually wrong. `POSSIBLE_TYPO` in particular is a guess: it fires
 when a value appears once and closely resembles a value that appears repeatedly,
 and it will happily flag `Plant Room B` as a possible misspelling of
-`Plant Room A` when both rooms exist.
+`Plant Room A` when both rooms exist. Rooms that differ only in their numbers are
+not flagged.
 
 **One warning is about the tool, not your data.** `FINDING_LIMIT_REACHED` says
 the result was truncated at 10,000 findings. See chapter [19](19-limits.md).
 
 ## Information
 
-Only one rule produces information: `UNEXPECTED_COLUMN`, once per column outside
-the nine canonical ones. It costs nothing and does not need action. A register
-with a `commissioning_date` and a `notes` column scored **100** with two of these.
+Two rules produce information. It costs nothing.
 
-Its practical use is as a check on yourself: if you expected a mapping to consume
-a column and it appears here instead, the mapping did not take.
+`UNEXPECTED_COLUMN` appears once per column outside the nine canonical ones, and
+does not need action. A register with a `commissioning_date` and a `notes` column
+scored **100** with two of these. Its practical use is as a check on yourself: if
+you expected a mapping to consume a column and it appears here instead, the
+mapping did not take.
+
+`TYPO_CHECK_INCOMPLETE` is about the tool, not your data: it says how many values
+`POSSIBLE_TYPO` did not get to. See chapter [19](19-limits.md).
 
 ## What no severity tells you
 

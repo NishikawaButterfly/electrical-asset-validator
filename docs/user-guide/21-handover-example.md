@@ -115,7 +115,7 @@ Upload it, with the same mapping again — mappings are not saved:
 | Warnings | 4 | **0** |
 
 Zero errors is the acceptance gate (chapter [8](08-errors-and-warnings.md)). A
-score of exactly 100 means nothing at all was reported.
+score of exactly 100 means that there are no warnings either.
 
 ## Step 5 — What you cannot do, and why it matters
 

@@ -52,6 +52,7 @@ severity returned by the API is authoritative.
 | `UNEXPECTED_COLUMN` | info | The file contains a column outside the canonical contract. |
 | `DUPLICATE_ASSET_TAG` | error | The same trimmed, case-insensitive `asset_tag` occurs more than once. |
 | `FINDING_LIMIT_REACHED` | warning | The bounded result reached 10,000 returned details; metrics still count every detected finding, and listed corrections should be applied before revalidation. |
+| `TYPO_CHECK_INCOMPLETE` | info | Some values were not checked for `POSSIBLE_TYPO`, which makes at most 250,000 comparisons per validation, on values of up to 128 characters. |
 
 ## Field-level rules
 
@@ -64,7 +65,7 @@ as missing values.
 | `ASSET_TAG_LENGTH` | `asset_tag` | error | The asset tag exceeds 128 characters and cannot be used as a stable comparison identity. |
 | `ASSET_TAG_FORMAT` | `asset_tag`, `panel_tag` | error for an asset tag; warning for a panel reference | The value does not start with an uppercase letter or contain valid uppercase letter/digit groups separated by single hyphens. |
 | `NAMING_NORMALIZATION` | identifiers | warning | An identifier is usable but does not follow the recommended normalized naming convention. |
-| `POSSIBLE_TYPO` | text identifiers | warning | A value is suspiciously similar to another identifier and may be a typo. |
+| `POSSIBLE_TYPO` | `asset_type`, `location` | warning | A value that appears once is suspiciously similar to one that appears repeatedly and may be a typo. Values that differ only in their numbers do not count. |
 | `INVALID_NUMBER` | `voltage_v`, `power_kw` | error | The value is not a finite decimal number. |
 | `VALUE_OUT_OF_RANGE` | `voltage_v`, `power_kw` | error | Voltage is not greater than 0 and at most 1,000,000, or power is not between 0 and 1,000,000 inclusive. |
 | `INVALID_STATUS` | `status` | error | The value is not one of the supported lifecycle states. |

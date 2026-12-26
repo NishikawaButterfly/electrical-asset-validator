@@ -118,10 +118,11 @@ Uploads are limited to 10 MiB by default, 50,000 non-empty data rows,
 limits on expanded archive size and compression ratio, and their used range
 may not extend beyond source row 250,000. A validation keeps at most 10,000
 finding details. Its metrics and quality score still count every finding, and
-the last returned finding says when that cap was reached. Comparisons are
-rejected when they would produce more than 10,000 added, removed, or
-field-change details. Blank CSV lines are skipped, but findings still report
-the original source row numbers.
+the last returned finding says when that cap was reached. The search for typos
+makes at most 250,000 comparisons, and the result says how many values it did
+not get to. A comparison of two revisions is rejected when it would produce
+more than 10,000 added, removed, or field-change details. Blank CSV lines are
+skipped, but findings still report the original source row numbers.
 
 The complete baseline rule catalogue is in
 [`docs/rules.md`](docs/rules.md).
@@ -488,8 +489,8 @@ implementation.
 
 Processing is synchronous and deliberately bounded. FastAPI runs upload work
 in worker threads, and the explicit caps on compressed size, expanded size,
-rows, columns, cells, findings, and comparison details keep a request
-predictable for this MVP.
+rows, columns, cells, findings, typo comparisons, and comparison details keep a
+request predictable for this MVP.
 
 Same-origin frontend, so no environment-specific hostnames end up in the
 browser bundle.

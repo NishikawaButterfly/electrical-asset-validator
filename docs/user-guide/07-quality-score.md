@@ -39,7 +39,7 @@ not mean a clean file. **Always read the error count as well as the score.**
 error scores **20.0**, and a one-row file with two warnings scores **40.0**.
 Below about ten rows the score says more about the file's size than its quality.
 
-**100 means nothing was reported at all.** Because any error or warning caps the
+**100 means no errors and no warnings.** Because any error or warning caps the
 score at 99.9, you never have to wonder whether a 100 is a rounded 99.96. A
 701-row register with a single `Active` where `active` was expected scored
 **99.9**, not 100. If you need a bright line for handover, "score is exactly 100"

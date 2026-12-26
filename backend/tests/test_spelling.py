@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from electrical_asset_validator.services import spelling
@@ -203,3 +205,13 @@ def test_the_notice_is_returned_even_when_the_details_are_cut(
     assert findings.truncated is (kept < details)
     assert (findings[-1].rule == "FINDING_LIMIT_REACHED") is findings.truncated
     assert len(findings) == kept + 1 + findings.truncated <= 5
+
+
+def test_the_manual_states_the_limits() -> None:
+    chapter = Path(__file__).resolve().parents[2] / "docs" / "user-guide" / "19-limits.md"
+    text = chapter.read_text(encoding="utf-8")
+
+    assert f"| Comparisons in one validation | {spelling.MAX_COMPARISONS:,} |" in text
+    assert (
+        f"| Characters in a name that is compared | {spelling.MAX_COMPARED_CHARACTERS} |" in text
+    )
