@@ -78,9 +78,8 @@ tag that will break the next comparison. Read the error count, not the adjective
 - Errors **0**, Warnings **0**, Information **0**
 - The findings table is replaced by **No issues were reported**
 
-A score of exactly 100 means the engine reported nothing at all: no errors, no
-warnings, no information. Any finding of any kind caps the score at 99.9, so 100
-is unambiguous.
+A score of exactly 100 means no errors and no warnings: a single one caps the score
+at 99.9. Information does not lower it, so look at that count too.
 
 ## What the run created
 

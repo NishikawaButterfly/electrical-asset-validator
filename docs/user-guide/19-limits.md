@@ -85,6 +85,35 @@ In the Excel report, **Issues** and **Returned issue details** on the Summary
 sheet differ whenever this has happened, and **Issue details truncated** says
 `True` (chapter [15](15-xlsx-report.md)).
 
+## Typo comparisons
+
+[`POSSIBLE_TYPO`](09-rule-reference.md#11-possible_typo) compares each name that
+appears once in `asset_type` or `location` with the names that appear repeatedly,
+start with the same letter and are about as long. Two caps bound that work,
+whatever the file holds:
+
+| Cap | Value |
+|-----|-------|
+| Comparisons in one validation | 250,000 |
+| Characters in a name that is compared | 128 |
+
+A name is compared with all of those or, when that would pass a cap, with none. A
+name longer than 128 characters is always left out. The result then says how many
+were left out:
+
+```
+info  TYPO_CHECK_INCOMPLETE
+750 values were not checked for typos. The check makes at most 250,000
+comparisons, on values of up to 128 characters.
+```
+
+That message came from 1,000 different names on two rows each and 1,000 more on one
+row, all nine characters long and starting with the same letter. Rooms that differ
+only in their numbers are not compared with each other: a register of 50,000 rows
+in 37,500 numbered rooms made no comparison at all. A name with another wording is
+still compared with every repeated room that starts with the same letter and is
+about as long, so with 10,000 such rooms, 25 names reach the cap.
+
 ## Comparison details
 
 A comparison is refused when it would produce more than **10,000 details** —
@@ -142,7 +171,8 @@ completes promptly. There is also no way to cancel a running validation.
 - **How long a run is kept**, unless the deployment sets a retention window
   (chapter [18](18-privacy-and-retention.md)).
 - **How many times a report may be downloaded.**
-- **The number of distinct asset types or locations** in a register.
+- **The number of distinct asset types or locations** in a register, although the
+  typo check may not get to all of them.
 
 ---
 

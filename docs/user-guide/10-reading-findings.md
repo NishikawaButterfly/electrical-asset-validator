@@ -31,7 +31,8 @@ family in row order:
 4. Supply references — missing, unknown, invalid, location mismatch, circuit
    format.
 5. Duplicate circuits.
-6. Naming consistency and possible typos.
+6. Naming consistency and possible typos, then a notice if some values were not
+   checked for typos.
 7. The truncation notice, if there is one.
 
 For `invalid-register.csv` that produces this order, and row 12 comes before rows
@@ -49,7 +50,7 @@ warning  PANEL_LOCATION_MISMATCH  10   MTR-002   panel_tag    suggestion: Plant 
 warning  MISSING_PANEL_REFERENCE  15   FAN-004   panel_tag
 warning  UNKNOWN_PANEL_REFERENCE  17   MTR 009   panel_tag
 warning  PANEL_LOCATION_MISMATCH  18   —         panel_tag    suggestion: Loading Dock
-warning  POSSIBLE_TYPO            10   MTR-002   location
+warning  POSSIBLE_TYPO            10   MTR-002   location     suggestion: Plant Room A
 ```
 
 If you want to work file-in-hand, top to bottom, sort by row in the Excel export

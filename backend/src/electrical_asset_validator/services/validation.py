@@ -8,6 +8,7 @@ from math import isfinite
 from typing import Any, Literal
 
 from .ingest import CANONICAL_COLUMNS, Dataset
+from .spelling import SpellingCheck, index_repeated_values, wording
 
 Severity = Literal["error", "warning", "info"]
 
@@ -84,6 +85,13 @@ class FindingCollector(list[Finding]):
             super().append(finding)
             return
         self._truncated = True
+
+    def append_notice(self, finding: Finding) -> None:
+        """Append a finding about the run itself, which is returned even if details are cut."""
+        if len(self) == MAX_FINDINGS - 1:
+            self.pop()
+            self._truncated = True
+        self.append(finding)
 
     @property
     def truncated(self) -> bool:
@@ -202,6 +210,7 @@ def _add_naming_findings(
     row_numbers: list[int],
     findings: FindingCollector,
 ) -> None:
+    spelling_check = SpellingCheck()
     fields = ("asset_type", "location")
     for field in fields:
         values = [
@@ -217,9 +226,13 @@ def _add_naming_findings(
 
         canonical_counts = Counter(value.casefold() for value in values)
         canonical_labels = {key: preferred_by_key[key] for key in canonical_counts}
-        common_keys = [
+        repeated_values = index_repeated_values(
             key for key, count in canonical_counts.items() if count >= MIN_REPEATED_OCCURRENCES
-        ]
+        )
+        # Room 101 and Room 102 are one wording on two rows, not two spellings.
+        wording_counts: Counter[tuple[str, ...]] = Counter()
+        for key, count in canonical_counts.items():
+            wording_counts[wording(key)] += count
 
         for row_number, record in zip(row_numbers, records, strict=True):
             raw_value = record.get(field)
@@ -242,16 +255,10 @@ def _add_naming_findings(
                 )
                 continue
 
-            if canonical_counts[key] != 1 or not common_keys:
+            if not repeated_values or wording_counts[wording(key)] != 1:
                 continue
-            candidates = [
-                candidate
-                for candidate in common_keys
-                if candidate != key and candidate[:1] == key[:1]
-            ]
-            matches = get_close_matches(key, candidates, n=1, cutoff=0.88)
-            if matches:
-                suggestion = canonical_labels[matches[0]]
+            closest = spelling_check.closest(key, repeated_values)
+            if closest is not None:
                 findings.append(
                     Finding(
                         severity="warning",
@@ -260,9 +267,21 @@ def _add_naming_findings(
                         asset_tag=_display_tag(record),
                         field=field,
                         message=f"'{compact}' may be a typo or naming variant.",
-                        suggestion=suggestion,
+                        suggestion=canonical_labels[closest],
                     )
                 )
+
+    if spelling_check.unchecked_values:
+        findings.append_notice(
+            Finding(
+                severity="info",
+                rule="TYPO_CHECK_INCOMPLETE",
+                row=None,
+                asset_tag=None,
+                field=None,
+                message=spelling_check.unchecked_message(),
+            )
+        )
 
 
 def _display_tag(record: dict[str, Any]) -> str | None:

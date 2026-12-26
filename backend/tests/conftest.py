@@ -35,6 +35,27 @@ def csv_bytes(rows: list[dict[str, Any]]) -> bytes:
     return output.getvalue().encode("utf-8")
 
 
+def rows_located_in(locations: list[str]) -> list[dict[str, Any]]:
+    """Return a correct register with a panel in the first location and a load in each other.
+
+    The loads are decommissioned, so that they need no panel or circuit.
+    """
+    return [
+        {
+            "asset_tag": f"AST-{number:05d}",
+            "asset_name": "Room lighting" if number else "Main panel",
+            "asset_type": "lighting" if number else "panel",
+            "location": location,
+            "panel_tag": "",
+            "circuit_ref": "",
+            "voltage_v": 400,
+            "power_kw": 0,
+            "status": "decommissioned" if number else "active",
+        }
+        for number, location in enumerate(locations)
+    ]
+
+
 def xlsx_bytes(rows: list[list[Any]], header: list[Any] | None = None) -> bytes:
     """Write a workbook the way a script writes one.
 

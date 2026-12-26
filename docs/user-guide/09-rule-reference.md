@@ -32,6 +32,7 @@ sometimes a **suggestion** — a corrected value you can paste back.
 | 17 | [`DUPLICATE_CIRCUIT_REFERENCE`](#17-duplicate_circuit_reference) | warning | Supply |
 | 18 | [`CIRCUIT_REFERENCE_FORMAT`](#18-circuit_reference_format) | warning | Supply |
 | 19 | [`FINDING_LIMIT_REACHED`](#19-finding_limit_reached) | warning | The result |
+| 20 | [`TYPO_CHECK_INCOMPLETE`](#20-typo_check_incomplete) | info | The result |
 
 ---
 
@@ -374,7 +375,22 @@ the whitespace clears both.
 **Severity:** warning · **Fields:** `asset_type`, `location`
 
 **Checks** for a value that appears exactly once and closely resembles a value
-that appears repeatedly. Only compares values that start with the same letter.
+that appears repeatedly: at least 88 % of the characters of the two match,
+digits included, in the same order. Only compares values that start with the same
+letter.
+
+**A difference in the numbers alone is not reported.** `Room 101` and `Room 102`
+are one wording that appears twice, not two spellings. The same goes for `Level 1`
+and `Level -1`, and for `Room 2.14` and `Room 3-07`. A letter does count:
+`Plant Room 1O1`, with the letter O, is reported next to `Plant Room 101`.
+
+Three mistakes therefore go unnoticed:
+
+- a wrong number, because nothing in the register tells a `Room 101` typed for
+  `Room 102` from the real one;
+- one number written in two ways, such as `Room 1` and `Room 01`;
+- a misspelling made with two numbers, such as `Plant Rom 101` and
+  `Plant Rom 102`, which is again one wording that appears twice.
 
 ```
 'Plant Roon A' may be a typo or naming variant.      suggestion: Plant Room A
@@ -599,6 +615,30 @@ followed by this notice. Anything below the cut is invisible until you re-run.
 almost always comes from one systematic problem: 12,000 findings in that example
 were two warnings on each of 6,000 rows, all fixed by one change. See chapter
 [19](19-limits.md).
+
+---
+
+## 20. `TYPO_CHECK_INCOMPLETE`
+
+**Severity:** info · **Field:** none · **Row:** none
+
+Not about your data. [`POSSIBLE_TYPO`](#11-possible_typo) left some values out:
+they, or a repeated value they could be a misspelling of, are longer than
+128 characters, or comparing them would have passed the limit of 250,000
+comparisons.
+
+```
+1 value was not checked for typos. The check makes at most 250,000 comparisons, on values of up to 128 characters.
+750 values were not checked for typos. The check makes at most 250,000 comparisons, on values of up to 128 characters.
+```
+
+**Why it matters.** A value that was checked was compared in full. One that was
+left out was not compared at all, so a missing warning on it says nothing. The
+score does not change.
+
+**How to fix.** Validate the register in parts, by building or by board: each part
+has the whole limit to itself. A name longer than 128 characters is usually a note
+in the wrong column. See chapter [19](19-limits.md).
 
 ---
 

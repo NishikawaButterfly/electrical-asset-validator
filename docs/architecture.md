@@ -133,8 +133,9 @@ spooling, including chunked uploads. The default 10 MiB per-file limit is
 reinforced by row, column, source-row-extent, cell-length, expanded-XLSX,
 archive-entry, and compression-ratio limits. Returned validation finding
 details and accepted comparison details are capped at 10,000; validation
-metrics continue to reflect every detected finding. A job queue and object
-storage are roadmap items for larger registers.
+metrics continue to reflect every detected finding. The search for typos makes
+at most 250,000 comparisons. A job queue and object storage are roadmap items
+for larger registers.
 
 ### Same-origin production API
 
