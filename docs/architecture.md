@@ -124,6 +124,15 @@ explicitly.
 Rules run only in the backend so browser behavior cannot diverge from API
 results or generated reports. Rule identifiers are stable integration points.
 
+### One embedded font in the PDF report
+
+The PDF report embeds DejaVu Sans, which has the letters of Latin, Greek and
+Cyrillic, instead of a font that the reader brings. The two font files are in
+the package. reportlab sets glyphs from left to right and does not shape text,
+so `services/pdf_text.py` decides from the font's table of characters and from
+Unicode properties which characters it can set. It prints U+FFFD for the others,
+and the report then points to the XLSX report.
+
 ### Synchronous MVP
 
 Uploads are processed within the request lifecycle, with synchronous endpoints

@@ -66,7 +66,9 @@ earns its place over the screen:
   page never shows you.
 - **Filter `asset_tag`** to collect everything wrong with one asset.
 
-Messages are complete here; nothing is truncated the way the PDF truncates.
+Messages are complete here; nothing is truncated the way the PDF truncates, and
+text in any script is kept
+(chapter [14](14-pdf-report.md#which-scripts-it-shows)).
 
 A clean validation still produces this sheet, with the header row and nothing
 under it.

@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A logical cell is read as Excel shows it, `TRUE` or `FALSE`. The comparison took
   `TRUE` for the number 1 and `FALSE` for 0, and reported no change (#86).
+- The PDF report shows Latin, Greek and Cyrillic text, in a font that is embedded
+  in the file. Most letters from outside Western Europe were black squares. Text
+  that it cannot show, such as Chinese, is marked, and a note points to the XLSX
+  report (#81).
 - A start brings the tables of an older database up to date and keeps its runs.
   With a database of 0.1.0, uploads and the history ended in a server
   error (#79).

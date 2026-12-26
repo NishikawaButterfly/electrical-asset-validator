@@ -29,7 +29,9 @@ Landscape A4. Top to bottom:
 
 1. **The title** — `Electrical Asset Validation Report`.
 2. **One identification line** — `Source: invalid-register.csv    Validation ID:
-   0a0b7205-fa0b-44be-b575-9bcb44fb51af`.
+   0a0b7205-fa0b-44be-b575-9bcb44fb51af`. When the report has characters that
+   it cannot show, a note about them follows
+   ([Which scripts it shows](#which-scripts-it-shows)).
 3. **The summary table**, six columns across:
 
    | Quality score | Rows | Valid rows | Errors | Warnings | Information |
@@ -60,6 +62,37 @@ Any cell longer than 500 characters is cut and ends with an ellipsis. In
 practice this affects only registers with very long asset names or tags. The note
 under the Findings heading says so, and the Excel report
 (chapter [15](15-xlsx-report.md)) keeps the full text.
+
+## Which scripts it shows
+
+The report shows Latin, Greek and Cyrillic text, and also Armenian and Georgian.
+The letters it uses are embedded in the file, in DejaVu Sans, so it looks the
+same on a computer without that font.
+
+It does not show:
+
+- **Scripts that the font does not have**, such as Chinese, Japanese, Korean and
+  Thai.
+- **Scripts that cannot be set one letter after another from left to right.**
+  Hebrew and Arabic run from right to left; Arabic, Devanagari and Lao join
+  letters or place marks by rules of their own.
+- **Emoji beyond the basic plane of Unicode**, which are most of them. A few
+  older symbols, such as ⚡, are shown.
+- **Control characters and private use characters.** The Excel report cannot be
+  built when a value in it has a control character such as U+0007; remove the
+  character from the register first.
+
+Each character that it cannot show is printed as �, the replacement character of
+Unicode, and a note under the source line says so:
+
+> This PDF cannot show some characters of the register and prints � in their
+> place; the XLSX report preserves the accepted source values.
+
+A letter that the register writes as a base letter and a mark, as files from
+macOS often do, is printed as one letter (Unicode normalization form C). The
+stored values and the Excel report keep the original form. A few such pairs have
+no single letter, such as a Cyrillic vowel with a stress mark; the mark is then
+printed over the letter, and may touch a capital.
 
 ## A clean register
 
