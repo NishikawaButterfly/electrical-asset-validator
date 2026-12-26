@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,6 +15,10 @@ from .database import build_engine, build_session_factory
 from .middleware import RequestBodyLimitMiddleware
 from .migrations import bring_up_to_date
 from .retention import enforce_retention
+
+# Windows keeps the types of files in its registry, where any program can change them. A browser
+# does not run a module that comes as text, so the page would stay empty.
+_PAGE_TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -64,6 +69,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         static_root = Path(runtime_settings.static_dir)
         if not static_root.is_dir():
             raise ValueError(f"EAV_STATIC_DIR is not a directory: {static_root}")
+        for suffix, media_type in _PAGE_TYPES.items():
+            mimetypes.add_type(media_type, suffix)
         # Registered after the API router, so /api/v1 and /docs keep priority.
         application.mount("/", StaticFiles(directory=static_root, html=True), name="frontend")
     return application

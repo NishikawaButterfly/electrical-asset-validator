@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The page opens on a Windows computer that takes `.js` files for plain text. The
+  browser refused its script, and the page stayed empty (#92).
 - The Excel report is built when a value of the register has a control character
   that a workbook cannot hold, which it shows as an escape. The download ended in a
   server error (#32).
