@@ -1,0 +1,207 @@
+"""A start brings a database that an earlier version made up to date.
+
+The SQLite files in databases are dumps of databases that 0.1.0 and 0.2.0
+made: the tables as they created them, with one validation and one comparison
+in each. The PostgreSQL file, which CI loads, was not dumped from a server: it
+has the tables that the models of 0.1.0 give for PostgreSQL, and the rows of
+the SQLite dump.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, closing
+from importlib import import_module
+from pathlib import Path
+from typing import Any
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine
+
+from electrical_asset_validator.config import Settings
+from electrical_asset_validator.database import Base
+from electrical_asset_validator.main import create_app
+
+pytestmark = pytest.mark.anyio
+
+DATABASES = Path(__file__).parent / "databases"
+EARLIER = ["0.1.0", "0.2.0"]
+TABLES = ["validation_runs", "validation_issues", "comparison_runs", "comparison_diffs"]
+# The cookie of the session that made the runs of the 0.2.0 database.
+OWNER = "a-session-of-0.2.0"
+
+
+def make_database(path: Path, version: str) -> None:
+    script = (DATABASES / f"{version}-sqlite.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(path)) as connection:
+        connection.executescript(script)
+
+
+def execute(path: Path, statement: str) -> list[Any]:
+    with closing(sqlite3.connect(path)) as connection, connection:
+        return connection.execute(statement).fetchall()
+
+
+def dump(path: Path) -> list[str]:
+    with closing(sqlite3.connect(path)) as connection:
+        return list(connection.iterdump())
+
+
+def columns(path: Path) -> dict[str, str]:
+    """Return the names of the columns of each table."""
+    names = "SELECT group_concat(name, ', ') FROM pragma_table_info('{}')"
+    return {table: execute(path, names.format(table))[0][0] for table in TABLES}
+
+
+def stored(path: Path, columns: dict[str, str]) -> dict[str, list[Any]]:
+    """Return those columns of every row of every table."""
+    return {
+        table: execute(path, f"SELECT {names} FROM {table}")  # noqa: S608
+        for table, names in columns.items()
+    }
+
+
+def differences(path: Path) -> list[Any]:
+    """Return what separates the tables of a database from the ones the models describe."""
+    engine = create_engine(f"sqlite:///{path.as_posix()}")
+    with engine.connect() as connection:
+        context = import_module("alembic.migration").MigrationContext.configure(
+            connection, opts={"compare_server_default": True}
+        )
+        found = import_module("alembic.autogenerate").compare_metadata(context, Base.metadata)
+    engine.dispose()
+    return list(found)
+
+
+def newest_revision() -> str:
+    script = import_module("alembic.script").ScriptDirectory
+    package = Path(import_module("electrical_asset_validator.migrations").__file__ or "").parent
+    return str(script(str(package)).get_current_head())
+
+
+@asynccontextmanager
+async def started(path: Path, api_tokens: list[str] | None = None) -> AsyncIterator[AsyncClient]:
+    settings = Settings(
+        database_url=f"sqlite:///{path.as_posix()}",
+        docs_enabled=False,
+        api_tokens=api_tokens or [],
+    )
+    application = create_app(settings)
+    async with application.router.lifespan_context(application):
+        async with AsyncClient(
+            transport=ASGITransport(app=application, raise_app_exceptions=False),
+            base_url="http://testserver",
+        ) as client:
+            yield client
+
+
+async def test_a_new_database_has_the_tables_the_models_describe(tmp_path: Path) -> None:
+    path = tmp_path / "new.db"
+    async with started(path):
+        pass
+    assert differences(path) == []
+    assert execute(path, "SELECT version_num FROM alembic_version") == [(newest_revision(),)]
+
+
+@pytest.mark.parametrize("version", EARLIER)
+async def test_an_earlier_database_is_brought_up_to_date(
+    tmp_path: Path, clean_csv: bytes, version: str
+) -> None:
+    path = tmp_path / "earlier.db"
+    make_database(path, version)
+    earlier = columns(path)
+    before = stored(path, earlier)
+    assert [len(before[table]) for table in TABLES] == [1, 1, 1, 1]
+
+    async with started(path) as client:
+        assert stored(path, earlier) == before
+        upload = {"file": ("assets.csv", clean_csv, "text/csv")}
+        created = await client.post("/api/v1/validations", files=upload)
+        assert created.status_code == 201
+        history = await client.get("/api/v1/validations")
+        assert history.status_code == 200
+        assert [run["id"] for run in history.json()] == [created.json()["id"]]
+        revisions = {"before_file": upload["file"], "after_file": upload["file"]}
+        assert (await client.post("/api/v1/comparisons", files=revisions)).status_code == 201
+
+    assert before["validation_runs"][0] in stored(path, earlier)["validation_runs"]
+    assert differences(path) == []
+    assert execute(path, "SELECT version_num FROM alembic_version") == [(newest_revision(),)]
+
+
+async def test_a_run_of_0_2_0_stays_with_its_session(tmp_path: Path) -> None:
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.2.0")
+    async with started(path) as client:
+        client.cookies.set("eav_session", OWNER)
+        history = (await client.get("/api/v1/validations")).json()
+        assert [run["filename"] for run in history] == ["register.csv"]
+        report = await client.get(f"/api/v1/validations/{history[0]['id']}")
+        assert report.json()["issues"][0]["rule"] == "UNKNOWN_PANEL_REFERENCE"
+
+
+async def test_no_request_can_present_the_owner_of_the_runs_of_0_1_0(tmp_path: Path) -> None:
+    """0.1.0 stored no owner, so its runs get one that no cookie or token stands for."""
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.1.0")
+    async with started(path):
+        pass
+    owners = execute(
+        path,
+        "SELECT session_token FROM validation_runs UNION ALL "
+        "SELECT session_token FROM comparison_runs",
+    )
+    assert owners == [("none:made-by-0.1.0",)] * 2
+    [(run,)] = execute(path, "SELECT id FROM validation_runs")
+
+    owner = owners[0][0]
+    for tokens, headers in (
+        ([], {"Cookie": f"eav_session={owner}"}),
+        ([], {"Cookie": f'eav_session="{owner}"'}),
+        ([owner], {"Authorization": f"Bearer {owner}"}),
+    ):
+        async with started(path, tokens) as client:
+            history = await client.get("/api/v1/validations", headers=headers)
+            assert (history.status_code, history.json()) == (200, [])
+            detail = await client.get(f"/api/v1/validations/{run}", headers=headers)
+            assert detail.status_code == 404
+
+
+@pytest.mark.parametrize("version", ["new", *EARLIER])
+async def test_a_second_start_changes_nothing(tmp_path: Path, version: str) -> None:
+    path = tmp_path / "database.db"
+    if version in EARLIER:
+        make_database(path, version)
+    async with started(path):
+        pass
+    before = dump(path)
+    assert any("alembic_version" in line for line in before)
+    async with started(path):
+        pass
+    assert dump(path) == before
+
+
+async def test_a_database_that_a_later_version_changed_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "later.db"
+    async with started(path):
+        pass
+    execute(path, "UPDATE alembic_version SET version_num = '9999'")
+    before = dump(path)
+    with pytest.raises(RuntimeError, match=r"later version.*9999.*backup"):
+        async with started(path):
+            pass
+    assert dump(path) == before
+
+
+async def test_an_update_that_fails_leaves_the_database_as_it_was(tmp_path: Path) -> None:
+    """The name of the last index that revision 0002 makes is taken, so the update fails there."""
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.1.0")
+    execute(path, "CREATE INDEX ix_comparison_runs_session_token ON comparison_diffs (field)")
+    before = dump(path)
+    with pytest.raises(Exception, match="ix_comparison_runs_session_token already exists"):
+        async with started(path):
+            pass
+    assert dump(path) == before
