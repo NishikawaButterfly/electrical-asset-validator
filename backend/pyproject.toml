@@ -21,7 +21,6 @@ authors = [{ name = "Electrical Asset Validator contributors" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "openpyxl>=3.1,<4",
-  "pandas>=2.2,<3",
   # Pillow is not imported here: reportlab requires it, and openpyxl uses it
   # to open images embedded in an uploaded workbook's chartsheets, even in
   # read-only mode. Every release before 13.0.0 has published security
@@ -41,7 +40,6 @@ dependencies = [
 dev = [
   "httpx>=0.27,<1",
   "mypy>=1.14",
-  "pandas-stubs>=2.2",
   "pip-audit>=2.10",
   # Every release before 9.0.3 has a published security advisory.
   "pytest>=9.0.3,<10",
@@ -95,9 +93,9 @@ extend-immutable-calls = [
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
-# pandas, openpyxl, and reportlab publish no py.typed marker; their stub
-# packages (pandas-stubs, types-openpyxl, types-reportlab) are dev
-# dependencies, so no ignore_missing_imports escape hatch is needed.
+# openpyxl and reportlab publish no py.typed marker; their stub packages
+# (types-openpyxl, types-reportlab) are dev dependencies, so no
+# ignore_missing_imports escape hatch is needed.
 
 [tool.coverage.run]
 branch = true

@@ -39,7 +39,6 @@ updates:
         patterns:
           - httpx
           - mypy
-          - pandas-stubs
           - pip-audit
           - pytest
           - pytest-cov
@@ -58,19 +57,17 @@ updates:
       postgresql-driver:
         patterns:
           - "psycopg*"
-      # Every other minor and patch release, except those of the libraries
-      # that read a register's values, numpy, openpyxl and pandas, and of the
-      # one that stores runs, sqlalchemy, which arrive one release at a time,
-      # each in a pull request of its own. Dependabot reads x.y.z by position,
+      # Every other minor and patch release, except those of the library that
+      # reads a register's values, openpyxl, and of the one that stores runs,
+      # sqlalchemy, which arrive one release at a time, each in a pull
+      # request of its own. Dependabot reads x.y.z by position,
       # so until fastapi, uvicorn and the other 0.x packages reach 1.0 their
       # breaking releases count as minor and arrive here, gated by CI.
       routine:
         patterns:
           - "*"
         exclude-patterns:
-          - numpy
           - openpyxl
-          - pandas
           - sqlalchemy
         update-types:
           - minor
