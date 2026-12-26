@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from io import BytesIO, StringIO
+from math import isfinite
 from pathlib import Path
 from typing import Any, cast
 from zipfile import BadZipFile, ZipFile
@@ -96,17 +97,20 @@ def clean_scalar(value: Any) -> Any | None:
 
 
 def _normalize_numeric(value: Any | None) -> Any | None:
-    if value is None or isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return int(value) if isinstance(value, float) and value.is_integer() else value
-    if not isinstance(value, str):
-        return value
+    """Return a finite number, or the text of anything else, for the rules to report.
+
+    A record is stored as JSON, which has neither a duration nor an infinity,
+    and an XLSX report cannot hold a whole number beyond the range of a float.
+    """
+    if value is None:
+        return None
     try:
         parsed = float(value)
-    except ValueError:
-        return value
-    if not pd.notna(parsed) or parsed in (float("inf"), float("-inf")):
+    except (TypeError, ValueError, OverflowError):
+        return str(value)
+    if not isfinite(parsed):
+        return str(value)
+    if isinstance(value, int):
         return value
     return int(parsed) if parsed.is_integer() else parsed
 
