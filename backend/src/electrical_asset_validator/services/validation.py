@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from difflib import get_close_matches
 from math import isfinite
@@ -38,6 +39,7 @@ PANEL_TYPE_MARKERS = (
 MAX_ELECTRICAL_VALUE = 1_000_000
 MAX_ASSET_TAG_CHARACTERS = 128
 MAX_FINDINGS = 10_000
+MAX_LOOP_ASSETS_SHOWN = 10
 # A value seen on at least this many rows counts as repeated, whether that
 # makes it a duplicate to report or an established spelling to suggest.
 MIN_REPEATED_OCCURRENCES = 2
@@ -677,6 +679,61 @@ def _add_duplicate_circuit_findings(
             )
 
 
+def _supply_loops(suppliers: dict[str, str]) -> Iterator[list[str]]:
+    """Yield the assets of each loop. An asset has one supplier, so no walk up has a branch."""
+    seen: set[str] = set()
+    for start in suppliers:
+        walk: list[str] = []
+        asset = start
+        while asset in suppliers and asset not in seen:
+            seen.add(asset)
+            walk.append(asset)
+            asset = suppliers[asset]
+        if asset in walk:
+            yield walk[walk.index(asset) :]
+
+
+def _add_supply_loop_findings(
+    tag_rows: dict[str, list[int]],
+    records_by_tag: dict[str, dict[str, Any]],
+    findings: FindingCollector,
+) -> None:
+    """Report each loop once, on its first row, with the path through it."""
+    suppliers = {
+        tag: normalize_asset_tag(record["panel_tag"])
+        for tag, record in records_by_tag.items()
+        if not is_blank(record.get("panel_tag"))
+    }
+    for loop in _supply_loops(suppliers):
+        first = min(range(len(loop)), key=lambda place: tag_rows[loop[place]][0])
+        path = loop[first:] + loop[:first]
+        record = records_by_tag[path[0]]
+        if len(path) == 1:
+            message = "The asset names itself as its panel."
+        else:
+            steps = [
+                f"{_display_tag(records_by_tag[tag])} (row {tag_rows[tag][0]})"
+                for tag in path[:MAX_LOOP_ASSETS_SHOWN]
+            ]
+            if len(path) > MAX_LOOP_ASSETS_SHOWN:
+                steps.append(f"{len(path) - MAX_LOOP_ASSETS_SHOWN:,} more")
+            message = (
+                "The supply goes round in a loop, each asset fed from the next: "
+                f"{' → '.join(steps)} → {_display_tag(record)}."
+            )
+        findings.append(
+            Finding(
+                severity="error" if len(path) == 1 else "warning",
+                rule="SUPPLY_LOOP",
+                row=tag_rows[path[0]][0],
+                asset_tag=_display_tag(record),
+                field="panel_tag",
+                message=message,
+                value=str(record["panel_tag"]),
+            )
+        )
+
+
 def _quality_score(findings: FindingCollector, total_rows: int) -> float:
     if findings.dataset_error:
         return 0.0
@@ -698,6 +755,7 @@ def validate_dataset(dataset: Dataset) -> ValidationOutcome:
     _add_duplicate_tag_findings(tag_rows, records_by_row, findings)
     circuit_rows = _add_reference_findings(dataset, records_by_tag, findings)
     _add_duplicate_circuit_findings(circuit_rows, records_by_row, findings)
+    _add_supply_loop_findings(tag_rows, records_by_tag, findings)
     _add_naming_findings(records, dataset.row_numbers, findings)
     findings.finalize()
 
