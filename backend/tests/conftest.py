@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import csv
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Any
@@ -74,6 +74,48 @@ def xlsx_bytes(rows: list[list[Any]], header: list[Any] | None = None) -> bytes:
     return output.getvalue()
 
 
+def edit_parts(content: bytes, edits: dict[str, Callable[[str], str]]) -> bytes:
+    """Change files inside a workbook, or add them, as another program may have written them."""
+    with ZipFile(BytesIO(content)) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+
+    for name, edit in edits.items():
+        entries[name] = edit(entries.get(name, b"").decode("utf-8")).encode("utf-8")
+
+    output = BytesIO()
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        for name, entry in entries.items():
+            archive.writestr(name, entry)
+    return output.getvalue()
+
+
+def edit_sheet(content: bytes, edit: Callable[[str], str]) -> bytes:
+    """Change the XML of a workbook's first sheet."""
+    return edit_parts(content, {"xl/worksheets/sheet1.xml": edit})
+
+
+def replace_in_sheet(content: bytes, old: str, new: str) -> bytes:
+    """Replace a piece of the XML of a workbook's first sheet that occurs there once."""
+
+    def edit(sheet_xml: str) -> str:
+        assert sheet_xml.count(old) == 1, f"{old} occurs {sheet_xml.count(old)} times"
+        return sheet_xml.replace(old, new)
+
+    return edit_sheet(content, edit)
+
+
+def with_stated_size(content: bytes, size: str | None) -> bytes:
+    """Make a workbook state another size for its first sheet, or none, and change nothing else."""
+    stated = "" if size is None else f'<dimension ref="{size}"/>'
+
+    def edit(sheet_xml: str) -> str:
+        sheet_xml, replaced = re.subn(r'<dimension ref="[^"]*"\s*/>', stated, sheet_xml)
+        assert replaced == 1, "the workbook states no size"
+        return sheet_xml
+
+    return edit_sheet(content, edit)
+
+
 def with_cached_values(content: bytes, cached: dict[str, str]) -> bytes:
     """Store the results a spreadsheet application would have cached.
 
@@ -83,27 +125,20 @@ def with_cached_values(content: bytes, cached: dict[str, str]) -> bytes:
     tests write the result into the sheet XML themselves, which produces a file
     byte-for-byte equivalent to one a spreadsheet application had saved.
     """
-    with ZipFile(BytesIO(content)) as archive:
-        names = archive.namelist()
-        entries = {name: archive.read(name) for name in names}
 
-    sheet_xml = entries["xl/worksheets/sheet1.xml"].decode("utf-8")
-    for reference, value in cached.items():
-        # A cached result that is a spreadsheet error carries t="e"; anything
-        # else is a plain number, which is the default and needs no attribute.
-        cell_type = ' t="e"' if value.startswith("#") else ""
-        pattern = re.compile(rf'<c r="{reference}"([^>]*)>(\s*<f>.*?</f>\s*)<v\s*/>')
-        sheet_xml, replaced = pattern.subn(
-            rf'<c r="{reference}"\g<1>{cell_type}>\g<2><v>{value}</v>', sheet_xml
-        )
-        assert replaced == 1, f"{reference} does not hold an uncalculated formula"
-    entries["xl/worksheets/sheet1.xml"] = sheet_xml.encode("utf-8")
+    def edit(sheet_xml: str) -> str:
+        for reference, value in cached.items():
+            # A cached result that is a spreadsheet error carries t="e"; anything
+            # else is a plain number, which is the default and needs no attribute.
+            cell_type = ' t="e"' if value.startswith("#") else ""
+            pattern = re.compile(rf'<c r="{reference}"([^>]*)>(\s*<f>.*?</f>\s*)<v\s*/>')
+            sheet_xml, replaced = pattern.subn(
+                rf'<c r="{reference}"\g<1>{cell_type}>\g<2><v>{value}</v>', sheet_xml
+            )
+            assert replaced == 1, f"{reference} does not hold an uncalculated formula"
+        return sheet_xml
 
-    output = BytesIO()
-    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-        for name in names:
-            archive.writestr(name, entries[name])
-    return output.getvalue()
+    return edit_sheet(content, edit)
 
 
 @pytest.fixture

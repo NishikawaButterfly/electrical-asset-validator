@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from io import BytesIO
 
 import pytest
@@ -16,6 +17,7 @@ from tests.conftest import (
     FORMULA_RESULTS,
     FORMULA_ROWS,
     csv_bytes,
+    replace_in_sheet,
     with_cached_values,
     xlsx_bytes,
 )
@@ -175,6 +177,63 @@ async def test_a_workbook_with_calculated_formulas_validates_on_its_values(
     payload = response.json()
     assert payload["quality_score"] == 100
     assert payload["issues"] == []
+
+
+async def test_a_workbook_with_a_duration_for_a_rating_gets_a_finding(
+    client: AsyncClient,
+) -> None:
+    rating = timedelta(hours=30)
+    content = xlsx_bytes(
+        [["PNL-A", "Main Panel", "panel", "Plant 1", None, None, 400, rating, "active"]]
+    )
+
+    response = await client.post("/api/v1/validations", files=_files(content, "assets.xlsx"))
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert [issue["rule"] for issue in payload["issues"]] == ["INVALID_NUMBER"]
+    detail = await client.get(f"/api/v1/validations/{payload['id']}")
+    assert detail.json() == payload
+
+
+async def test_a_number_that_no_report_could_hold_is_in_both_reports(client: AsyncClient) -> None:
+    """A whole number can have hundreds of digits in a workbook. A float stops at 308."""
+    digits = "9" * 400
+    rows = [["PNL-A", "Main Panel", "panel", "Plant 1", None, None, 400, 0, "active"]]
+    content = replace_in_sheet(xlsx_bytes(rows), "<v>400</v>", f"<v>{digits}</v>")
+    created = await client.post("/api/v1/validations", files=_files(content, "assets.xlsx"))
+    assert created.status_code == 201
+
+    urls = created.json()["download_urls"]
+    excel = await client.get(urls["excel"])
+    assert excel.status_code == 200
+    cells = [
+        str(value)
+        for sheet in load_workbook(BytesIO(excel.content)).worksheets
+        for row in sheet.iter_rows(values_only=True)
+        for value in row
+    ]
+    assert any(digits in value for value in cells)
+    pdf = await client.get(urls["pdf"])
+    assert pdf.status_code == 200
+
+
+async def test_a_workbook_with_a_damaged_sheet_is_refused(client: AsyncClient) -> None:
+    content = replace_in_sheet(xlsx_bytes([["PNL-A"]]), "</sheetData>", "<row")
+
+    for path, files in (
+        ("validations", _files(content, "assets.xlsx")),
+        (
+            "comparisons",
+            {
+                "before_file": ("before.xlsx", content, "application/octet-stream"),
+                "after_file": ("after.xlsx", content, "application/octet-stream"),
+            },
+        ),
+    ):
+        response = await client.post(f"/api/v1/{path}", files=files)
+        assert response.status_code == 400, path
+        assert "The XLSX workbook could not be read." in response.json()["detail"]
 
 
 async def test_uncalculated_formulas_are_refused_as_one_fact_about_the_file(
