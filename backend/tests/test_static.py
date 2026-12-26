@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import mimetypes
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,29 @@ async def test_static_dir_serves_frontend_and_keeps_api(tmp_path: Path) -> None:
 
             health = await client.get("/api/v1/health")
             assert health.status_code == 200
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("name", "media_type"),
+    [("index.js", "text/javascript"), ("index.css", "text/css"), ("favicon.svg", "image/svg+xml")],
+)
+async def test_the_types_of_the_page_do_not_come_from_the_system(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, media_type: str
+) -> None:
+    """Windows keeps them in its registry, where any program can change them."""
+    mimetypes.init()
+    monkeypatch.setitem(mimetypes.types_map, Path(name).suffix, "text/plain")
+    static_root = tmp_path / "dist"
+    static_root.mkdir()
+    (static_root / name).write_text("")
+
+    application = create_app(_settings(tmp_path, static_dir=str(static_root)))
+    transport = ASGITransport(app=application)
+    async with application.router.lifespan_context(application):
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            response = await client.get(f"/{name}")
+    assert response.headers["content-type"].partition(";")[0] == media_type
 
 
 @pytest.mark.anyio
