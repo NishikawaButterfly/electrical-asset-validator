@@ -14,7 +14,7 @@ from zipfile import BadZipFile, ZipFile
 import pandas as pd
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
-from openpyxl.worksheet._reader import WorkSheetParser
+from openpyxl.worksheet._reader import FORMULA_TAG, VALUE_TAG, WorkSheetParser
 
 CANONICAL_COLUMNS = [
     "asset_tag",
@@ -40,10 +40,9 @@ MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
 MAX_XLSX_COMPRESSION_RATIO = 200
 MAX_SCANNED_XLSX_ROWS = 250_000
 
-# openpyxl marks a genuine formula cell with this data type. It is the only
-# way to tell =200*2 the calculation from "=200*2" the text somebody typed,
-# because both arrive as that same string.
-FORMULA_DATA_TYPE = "f"
+# Stands in a row for the result of a formula that has none. It is not blank, so
+# its row counts as data until the workbook is refused.
+UNCALCULATED = object()
 
 UNREADABLE_WORKBOOK = "The XLSX workbook could not be read."
 
@@ -190,16 +189,32 @@ def _preflight_xlsx(content: bytes) -> None:
         raise DatasetError("The XLSX workbook has an unsafe compression ratio.")
 
 
-def _load_xlsx(content: bytes, *, data_only: bool) -> Workbook:
+def _load_xlsx(content: bytes) -> Workbook:
     try:
         return load_workbook(
             BytesIO(content),
             read_only=True,
-            data_only=data_only,
+            data_only=True,
             keep_links=False,
         )
     except Exception as exc:
         raise DatasetError(UNREADABLE_WORKBOOK) from exc
+
+
+class _SheetParser(WorkSheetParser):
+    """Read each formula as the result that the workbook stores for it, or as UNCALCULATED.
+
+    openpyxl gives None both for a formula without a result and for one whose
+    result is an empty text, such as =IF(H2="","",H2). A workbook stores the
+    second one: the type "str" and an empty value.
+    """
+
+    def parse_cell(self, element: Any) -> dict[str, Any]:
+        cell: dict[str, Any] = super().parse_cell(element)
+        if cell["value"] is None and element.find(FORMULA_TAG) is not None:
+            if element.get("t") != "str" or element.find(VALUE_TAG) is None:
+                cell["value"] = UNCALCULATED
+        return cell
 
 
 def _first_sheet_rows(workbook: Workbook) -> Iterator[tuple[int, dict[int, dict[str, Any]]]]:
@@ -216,7 +231,7 @@ def _first_sheet_rows(workbook: Workbook) -> Iterator[tuple[int, dict[int, dict[
     row_before = 0
     try:
         with sheet._get_source() as source:
-            parser = WorkSheetParser(
+            parser = _SheetParser(
                 source,
                 sheet._shared_strings,
                 data_only=book.data_only,
@@ -257,89 +272,14 @@ def _row_values(cells: dict[int, dict[str, Any]]) -> list[Any]:
     return values
 
 
-def _formula_positions(source_row: int, cells: dict[int, dict[str, Any]]) -> list[tuple[int, int]]:
+def _uncalculated_cells(
+    source_row: int, cells: dict[int, dict[str, Any]]
+) -> list[tuple[int, int]]:
     return [
         (source_row, column)
         for column, cell in sorted(cells.items())
-        if cell["data_type"] == FORMULA_DATA_TYPE
+        if cell["value"] is UNCALCULATED
     ]
-
-
-def _scan_xlsx(
-    content: bytes,
-) -> tuple[list[Any], list[list[Any]], list[int], list[tuple[int, int]]]:
-    """Read the worksheet as it was written, noting where its formulas are.
-
-    Rows arrive as cells rather than bare values so that a formula can be told
-    apart by its data type.
-    """
-    workbook = _load_xlsx(content, data_only=False)
-    try:
-        if not workbook.worksheets:
-            raise DatasetError("The XLSX workbook does not contain a worksheet.")
-        iterator = _first_sheet_rows(workbook)
-        first_row, header_cells = next(iterator, (None, {}))
-        header_values = _row_values(header_cells)
-        while header_values and clean_scalar(header_values[-1]) is None:
-            header_values.pop()
-        if first_row != 1 or not header_values:
-            raise DatasetError("The uploaded file does not contain a header row.")
-        width = len(header_values)
-        formula_cells = _formula_positions(1, header_cells)
-
-        rows: list[list[Any]] = []
-        row_numbers: list[int] = []
-        for source_row, cells in iterator:
-            row = _row_values(cells)
-            if _is_blank_row(row):
-                continue
-            overflow = row[width:]
-            if any(clean_scalar(value) is not None for value in overflow):
-                raise DatasetError(
-                    f"XLSX row {source_row} contains data beyond the header columns."
-                )
-            row = row[:width]
-            if len(row) < width:
-                row.extend([None] * (width - len(row)))
-            formula_cells.extend(_formula_positions(source_row, cells))
-            rows.append(row)
-            row_numbers.append(source_row)
-            if len(rows) > MAX_ROWS:
-                raise DatasetError(f"Files may contain no more than {MAX_ROWS:,} data rows.")
-    finally:
-        workbook.close()
-
-    return header_values, rows, row_numbers, formula_cells
-
-
-def _read_cached_values(
-    content: bytes,
-    formula_cells: list[tuple[int, int]],
-) -> dict[tuple[int, int], Any]:
-    """Read the results the spreadsheet application stored for those cells.
-
-    A workbook cannot be read for its formulas and for their results at once,
-    so this is a second pass over the same bytes. Only a workbook that holds a
-    formula pays for it, and the pass stops at the last row that needs one.
-    Both passes go through the same cells, so each one is there again.
-    """
-    wanted: dict[int, list[int]] = {}
-    for source_row, column in formula_cells:
-        wanted.setdefault(source_row, []).append(column)
-
-    last_row = max(wanted)
-
-    cached: dict[tuple[int, int], Any] = {}
-    workbook = _load_xlsx(content, data_only=True)
-    try:
-        for source_row, cells in _first_sheet_rows(workbook):
-            for column in wanted.get(source_row, ()):
-                cached[(source_row, column)] = cells[column]["value"]
-            if source_row == last_row:
-                break
-    finally:
-        workbook.close()
-    return cached
 
 
 def _uncalculated_message(uncalculated: list[tuple[int, int]]) -> str:
@@ -358,33 +298,53 @@ def _uncalculated_message(uncalculated: list[tuple[int, int]]) -> str:
     )
 
 
-def _resolve_formula_cells(
-    content: bytes,
-    formula_cells: list[tuple[int, int]],
-    targets: dict[int, list[Any]],
-) -> None:
-    """Put each formula's stored result in its place, or refuse the workbook.
+def _read_xlsx(content: bytes) -> tuple[list[Any], list[list[Any]], list[int]]:
+    """Return the header of the first worksheet, its rows that hold data, and their numbers.
 
     A workbook no spreadsheet application has ever saved -- one written by
-    openpyxl or pandas -- stores no results at all. Reading those cells as
+    openpyxl or pandas -- stores no results at all. Reading those formulas as
     empty would report a defect on every row that says nothing about the data,
     so the file is refused once instead, as a fact about the upload.
     """
-    cached = _read_cached_values(content, formula_cells)
-    uncalculated = [position for position in formula_cells if cached[position] is None]
+    _preflight_xlsx(content)
+    workbook = _load_xlsx(content)
+    try:
+        if not workbook.worksheets:
+            raise DatasetError("The XLSX workbook does not contain a worksheet.")
+        iterator = _first_sheet_rows(workbook)
+        first_row, header_cells = next(iterator, (None, {}))
+        header_values = _row_values(header_cells)
+        while header_values and clean_scalar(header_values[-1]) is None:
+            header_values.pop()
+        if first_row != 1 or not header_values:
+            raise DatasetError("The uploaded file does not contain a header row.")
+        width = len(header_values)
+        uncalculated = _uncalculated_cells(1, header_cells)
+
+        rows: list[list[Any]] = []
+        row_numbers: list[int] = []
+        for source_row, cells in iterator:
+            row = _row_values(cells)
+            if _is_blank_row(row):
+                continue
+            overflow = row[width:]
+            if any(clean_scalar(value) is not None for value in overflow):
+                raise DatasetError(
+                    f"XLSX row {source_row} contains data beyond the header columns."
+                )
+            row = row[:width]
+            if len(row) < width:
+                row.extend([None] * (width - len(row)))
+            uncalculated.extend(_uncalculated_cells(source_row, cells))
+            rows.append(row)
+            row_numbers.append(source_row)
+            if len(rows) > MAX_ROWS:
+                raise DatasetError(f"Files may contain no more than {MAX_ROWS:,} data rows.")
+    finally:
+        workbook.close()
+
     if uncalculated:
         raise DatasetError(_uncalculated_message(uncalculated))
-    for position in formula_cells:
-        source_row, column = position
-        targets[source_row][column - 1] = cached[position]
-
-
-def _read_xlsx(content: bytes) -> tuple[list[Any], list[list[Any]], list[int]]:
-    _preflight_xlsx(content)
-    header_values, rows, row_numbers, formula_cells = _scan_xlsx(content)
-    if formula_cells:
-        targets = {1: header_values, **dict(zip(row_numbers, rows, strict=True))}
-        _resolve_formula_cells(content, formula_cells, targets)
     return header_values, rows, row_numbers
 
 
