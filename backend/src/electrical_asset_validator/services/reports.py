@@ -24,10 +24,15 @@ from reportlab.platypus import (
 
 from ..models import ValidationRun
 from .ingest import CANONICAL_COLUMNS
+from .pdf_text import BOLD, REGULAR, REPLACEMENT, compose, printed
 
 HEADER_FILL = PatternFill("solid", fgColor="123B5D")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
 MAX_PDF_TEXT_CHARACTERS = 500
+PDF_REPLACEMENT_NOTE = (
+    f"This PDF cannot show some characters of the register and prints {REPLACEMENT} "
+    "in their place; the XLSX report preserves the accepted source values."
+)
 
 
 def _utc_isoformat(value: datetime) -> str:
@@ -135,12 +140,20 @@ def build_excel_report(validation: ValidationRun) -> bytes:
     return output.getvalue()
 
 
-def _paragraph(value: Any, style: ParagraphStyle) -> Paragraph:
-    raw_text = "" if value is None else str(value)
-    if len(raw_text) > MAX_PDF_TEXT_CHARACTERS:
-        raw_text = raw_text[: MAX_PDF_TEXT_CHARACTERS - 1] + "…"
-    text = escape(raw_text)
-    return Paragraph(text, style)
+class _PdfText:
+    """Prepares the texts of one PDF report and records whether it can show them all."""
+
+    def __init__(self) -> None:
+        self.complete = True
+
+    def __call__(self, value: Any) -> str:
+        text = "" if value is None else compose(str(value))
+        if len(text) > MAX_PDF_TEXT_CHARACTERS:
+            text = text[: MAX_PDF_TEXT_CHARACTERS - 1] + "…"
+        shown = printed(text)
+        if shown.count(REPLACEMENT) > text.count(REPLACEMENT):
+            self.complete = False
+        return escape(shown)
 
 
 def build_pdf_report(validation: ValidationRun) -> bytes:
@@ -154,8 +167,13 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
         bottomMargin=12 * mm,
         title=f"Validation report {validation.id}",
         author="Electrical Asset Validator",
+        # A page names the font it starts with even when no text is set in it.
+        initialFontName=REGULAR.fontName,
     )
     styles = getSampleStyleSheet()
+    for name in ("Title", "Heading2"):
+        styles[name].fontName = BOLD.fontName
+    styles["BodyText"].fontName = REGULAR.fontName
     body = ParagraphStyle(
         "ReportBody",
         parent=styles["BodyText"],
@@ -163,15 +181,17 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
         leading=9,
         alignment=TA_LEFT,
     )
+    pdf_text = _PdfText()
     story: list[Any] = [
         Paragraph("Electrical Asset Validation Report", styles["Title"]),
         Paragraph(
-            f"Source: {escape(validation.filename)} &nbsp;&nbsp; "
+            f"Source: {pdf_text(validation.filename)} &nbsp;&nbsp; "
             f"Validation ID: {escape(validation.id)}",
             styles["BodyText"],
         ),
-        Spacer(1, 5 * mm),
     ]
+    after_source = len(story)
+    story.append(Spacer(1, 5 * mm))
 
     summary_data = [
         ["Quality score", "Rows", "Valid rows", "Errors", "Warnings", "Information"],
@@ -204,13 +224,13 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
         for issue in validation.issues:
             issue_data.append(
                 [
-                    _paragraph(issue.severity, body),
-                    _paragraph(issue.rule, body),
-                    _paragraph(issue.row_number, body),
-                    _paragraph(issue.asset_tag, body),
-                    _paragraph(issue.field, body),
-                    _paragraph(issue.message, body),
-                    _paragraph(issue.suggestion, body),
+                    Paragraph(pdf_text(issue.severity), body),
+                    Paragraph(pdf_text(issue.rule), body),
+                    Paragraph(pdf_text(issue.row_number), body),
+                    Paragraph(pdf_text(issue.asset_tag), body),
+                    Paragraph(pdf_text(issue.field), body),
+                    Paragraph(pdf_text(issue.message), body),
+                    Paragraph(pdf_text(issue.suggestion), body),
                 ]
             )
         issue_table = Table(
@@ -223,6 +243,9 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
     else:
         story.append(Paragraph("No issues were found.", styles["BodyText"]))
 
+    if not pdf_text.complete:
+        story.insert(after_source, Paragraph(PDF_REPLACEMENT_NOTE, styles["BodyText"]))
+
     document.build(story)
     return output.getvalue()
 
@@ -232,8 +255,8 @@ def _table_style() -> TableStyle:
         [
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#123B5D")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+            ("FONTNAME", (0, 0), (-1, 0), BOLD.fontName),
+            ("FONTNAME", (0, 1), (-1, -1), REGULAR.fontName),
             ("FONTSIZE", (0, 0), (-1, -1), 7),
             ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#B8C4CE")),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),

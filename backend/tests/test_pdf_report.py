@@ -12,10 +12,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
+from time import sleep
 
 import pytest
 from httpx import AsyncClient
 from openpyxl import load_workbook
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 
 from electrical_asset_validator.models import ValidationIssue, ValidationRun
 from electrical_asset_validator.services.reports import build_excel_report, build_pdf_report
@@ -216,6 +219,34 @@ def test_reports_built_at_the_same_time_hold_the_same_glyphs() -> None:
         sys.setswitchinterval(interval)
 
     assert [[font.file for font in read_pdf(report).fonts] for report in reports] == alone * 5
+
+
+@pytest.mark.parametrize("name", ["DejaVuSans", "DejaVuSans-Bold"])
+def test_one_report_at_a_time_reads_glyphs_from_a_font(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """reportlab reads them from one position in the font file, so two reports
+    that read at once get the glyphs of each other, or an error."""
+    font = pdfmetrics.getFont(name)
+    assert isinstance(font, TTFont)
+    face = font.face
+    make_subset = face.makeSubset
+    reading: list[int] = []
+    at_once: list[int] = []
+
+    def slow_subset(subset: list[int]) -> bytes:
+        reading.append(1)
+        at_once.append(len(reading))
+        sleep(0.02)
+        reading.pop()
+        content: bytes = make_subset(subset)
+        return content
+
+    monkeypatch.setattr(face, "makeSubset", slow_subset)
+    with ThreadPoolExecutor(max_workers=4) as threads:
+        list(threads.map(build_pdf_report, [validation("Główny щит")] * 8))
+
+    assert set(at_once) == {1}
 
 
 def test_the_fonts_are_the_ones_that_the_package_states() -> None:
