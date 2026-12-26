@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Added
 
 - A rule finds the boards that supply each other in a loop, `SUPPLY_LOOP`. One
@@ -109,6 +111,7 @@ First tagged release.
 - An image that serves the page and the API together (#4), a public demo with
   fictional data (#6), and a case study (#8).
 
-[Unreleased]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/releases/tag/v0.1.0

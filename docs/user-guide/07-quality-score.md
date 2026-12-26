@@ -65,7 +65,7 @@ manage a handover by score alone.
 - **It is not an engineering judgement.** No rule behind it knows anything about
   electrical engineering; see chapter [8](08-errors-and-warnings.md).
 - **It is not comparable across versions of the software.** Rules get added.
-  A file that scored 58.2 on version 0.2.0 may score differently on a later
+  A file that scored 58.2 on version 0.3.0 may score differently on a later
   release. If you are tracking a score over months, record the version alongside
   it — the result and both reports show the one that made the run.
 - **It is not a completeness check.** Nothing knows how many assets *should* be

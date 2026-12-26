@@ -269,7 +269,7 @@ curl http://localhost:8000/api/v1/health
 ```
 
 ```json
-{"status": "ok", "version": "0.2.0", "database": "ok"}
+{"status": "ok", "version": "0.3.0", "database": "ok"}
 ```
 
 ### The download button does nothing

@@ -32,7 +32,7 @@ Uploading `sample-data/invalid-register.csv` gives:
 
 Above them is the source filename, the completion time in your local time zone,
 and a line that names the run as the PDF report does:
-`Run at 2026-08-14 15:10 UTC, software version 0.2.0`. To
+`Run at 2026-08-14 15:10 UTC, software version 0.3.0`. To
 the right, **Download Excel** and **Download PDF** (chapters
 [15](15-xlsx-report.md) and [14](14-pdf-report.md)).
 
@@ -109,7 +109,7 @@ The response is HTTP 201 and the complete result:
   "id": "0a0b7205-fa0b-44be-b575-9bcb44fb51af",
   "filename": "invalid-register.csv",
   "created_at": "2026-08-14T15:10:31.402816Z",
-  "software_version": "0.2.0",
+  "software_version": "0.3.0",
   "quality_score": 58.2,
   "metrics": {
     "total_rows": 17,

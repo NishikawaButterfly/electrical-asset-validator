@@ -195,7 +195,7 @@ For the corrected register, from its result panel:
   Findings
   No issues were found.
 
-  Run at 2026-12-26 16:57 UTC, software version 0.2.0              Page 1 of 1
+  Run at 2026-12-26 16:57 UTC, software version 0.3.0              Page 1 of 1
   ```
 
 - **Download Excel** — the same numbers, time and version on its Summary sheet,
