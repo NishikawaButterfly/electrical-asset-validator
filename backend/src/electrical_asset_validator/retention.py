@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_session
-from .models import ComparisonRun, ValidationRun, utc_now
+from .models import ComparisonRun, SavedMapping, ValidationRun, utc_now
 
 
 def sweep_expired(
@@ -15,7 +15,10 @@ def sweep_expired(
     retention_minutes: int,
     now: datetime | None = None,
 ) -> int:
-    """Delete runs older than the retention window; return how many.
+    """Delete what is older than the retention window; return how many.
+
+    A run counts from when it was made, a saved mapping from when it was last
+    saved.
 
     A non-positive ``retention_minutes`` disables the sweep. Deletion goes
     through the ORM so the issue and diff children are removed with their
@@ -35,6 +38,11 @@ def sweep_expired(
         select(ComparisonRun).where(ComparisonRun.created_at < cutoff)
     ):
         session.delete(expired_comparison)
+        removed += 1
+    for expired_mapping in session.scalars(
+        select(SavedMapping).where(SavedMapping.updated_at < cutoff)
+    ):
+        session.delete(expired_mapping)
         removed += 1
     if removed:
         session.commit()
