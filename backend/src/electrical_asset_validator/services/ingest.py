@@ -445,7 +445,7 @@ def _build_dataset(
 def parse_column_mapping(raw: str) -> dict[str, str]:
     try:
         parsed = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, RecursionError) as exc:
         raise MappingError(
             "The column mapping must be a valid JSON object of source headers to canonical fields."
         ) from exc
