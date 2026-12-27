@@ -595,6 +595,11 @@ come after that. No promises on timing.
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
+## Contributing
+
+[Contributing](CONTRIBUTING.md) says how to report a wrong result and how to propose a
+change.
+
 ## License
 
 Released under the [MIT License](LICENSE). The fonts of the PDF report, DejaVu
