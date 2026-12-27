@@ -128,6 +128,19 @@ about as long, so with 10,000 such rooms, 25 names reach the cap.
 The first cap is not raised by replacing a mapping, which stays one
 (chapter [5](05-column-mapping.md#saving-a-mapping-for-the-next-file)).
 
+## Panel types
+
+The panel types that a register names for itself, with a validation or in a saved
+mapping (chapter [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)):
+
+| Cap | Value | Message |
+|-----|-------|---------|
+| Panel types of one validation or saved mapping | 20 | `No more than 20 panel types can be named.` |
+| Characters in a panel type | 1 to 64 | `Each panel type must have 1 to 64 characters.` |
+
+The page has no field for them. They are sent over the API. A comparison of two
+registers takes no panel types: a `panel_types` field sent with one is ignored.
+
 ## Comparison details
 
 A comparison is refused when it would produce more than **10,000 details** —

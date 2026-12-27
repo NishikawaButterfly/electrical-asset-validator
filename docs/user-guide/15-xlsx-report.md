@@ -20,7 +20,7 @@ This is the working document. Three sheets.
 
 ## Sheet 1: Summary
 
-Two columns, `Metric` and `Value`, thirteen rows. For the mapped case-study
+Two columns, `Metric` and `Value`, fourteen rows. For the mapped case-study
 register:
 
 | Metric | Value |
@@ -38,6 +38,7 @@ register:
 | Warnings | `4` |
 | Information | `0` |
 | Software version | `0.3.0` |
+| Panel types named | `none` |
 
 Three of these need a word. **Created at** is when the validation ran, in UTC, in
 full ISO form with a trailing `Z`. The PDF report shows the same time to the

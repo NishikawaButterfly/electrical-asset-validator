@@ -42,7 +42,7 @@ The manual uses these words consistently. So does the software.
 | **Severity** | `error`, `warning`, or `info`. Chapter [8](08-errors-and-warnings.md). |
 | **Validation** | One run over one file. Gets an identifier, is stored, and can be reopened and exported. |
 | **Comparison** | One run over two files. Gets an identifier, is stored, and can be reopened and exported. |
-| **Panel asset** | A row whose `asset_type` contains `panel`, `switchboard`, or `distribution board`. Several rules treat these differently — see chapter [9](09-rule-reference.md). |
+| **Panel asset** | A row whose `asset_type` contains `panel`, `switchboard`, or `distribution board`, or is a panel type that the register names for itself (chapter [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)). Several rules treat these differently — see chapter [9](09-rule-reference.md). |
 
 ## What it does not do
 

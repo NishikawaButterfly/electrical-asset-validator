@@ -64,8 +64,9 @@ different room from its board. Completely normal for a pump fed from a plant-roo
 MCC, and a red flag when it says a load in one building is fed from another.
 `INVALID_PANEL_REFERENCE` — the referenced row exists but is not classified as a
 panel; frequently a naming-convention artefact rather than a fault, since the
-software recognises only four words as panel-like (chapter
-[3](03-preparing-a-register.md)).
+software recognises as panel-like four words and the panel types that the
+register names (chapter
+[3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)).
 
 **Usually clerical.** `ASSET_TAG_FORMAT` on `panel_tag`,
 `CIRCUIT_REFERENCE_FORMAT`, `NAMING_NORMALIZATION`, and `POSSIBLE_TYPO`. These
@@ -81,7 +82,7 @@ the result was truncated at 10,000 findings. See chapter [19](19-limits.md).
 
 ## Information
 
-Two rules produce information. It costs nothing.
+Three rules produce information. It costs nothing.
 
 `UNEXPECTED_COLUMN` appears once per column outside the nine canonical ones, and
 does not need action. A register with a `commissioning_date` and a `notes` column
@@ -91,6 +92,11 @@ mapping did not take.
 
 `TYPO_CHECK_INCOMPLETE` is about the tool, not your data: it says how many values
 `POSSIBLE_TYPO` did not get to. See chapter [19](19-limits.md).
+
+`UNNAMED_PANEL_TYPE` appears once, next to warnings about panel references. It
+names the asset types of the rows that other rows name as their panel, when those
+types are not panel types. See chapter
+[9](09-rule-reference.md#22-unnamed_panel_type).
 
 ## What no severity tells you
 

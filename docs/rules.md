@@ -80,6 +80,7 @@ as missing values.
 | `DUPLICATE_CIRCUIT_REFERENCE` | `panel_tag`, `circuit_ref` | warning | More than one asset claims the same panel and circuit combination. |
 | `CIRCUIT_REFERENCE_FORMAT` | `circuit_ref` | warning | The circuit reference does not follow the accepted format. |
 | `SUPPLY_LOOP` | `panel_tag` | error for an asset that names itself; warning for a longer loop | The panel references lead from an asset back to itself. One finding gives the path. |
+| `UNNAMED_PANEL_TYPE` | `asset_type` | info | Rows name as their panel rows that are not panel-like. One finding names each type of such rows, with the number of those rows and of the rows that name them. As information it has no weight in the score. |
 
 The accepted statuses are:
 
@@ -92,6 +93,13 @@ The accepted statuses are:
 string in the MVP. Panel-like assets are exempt from parent `panel_tag` and
 `circuit_ref` values. A controlled taxonomy can be added without changing the
 tabular contract.
+
+An asset is panel-like when its `asset_type` contains `panel`, `switchboard`,
+`distribution board` or `distribution_board`, or when the whole of it is one of
+the panel types sent with the validation in `panel_types`, a JSON array of up to
+20 texts of 1 to 64 characters. Both sides of that comparison are normalized:
+case and repeated spaces are ignored, and a space, a hyphen and an underscore
+count as the same character.
 
 ## Comparison rules
 

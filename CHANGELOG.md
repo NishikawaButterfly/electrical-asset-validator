@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A register can name its own panel types. `POST /api/v1/validations` takes them
+  in the form field `panel_types`, a JSON array, and `POST /api/v1/mappings` keeps
+  them with a saved mapping. A named type is compared with the whole of
+  `asset_type`; the four built-in words still match inside it. The answer of a
+  validation, its PDF and its workbook state which ones it was judged with: at its
+  next start the server adds a column for them to two tables of the database. The
+  page has no field for them yet. (#34)
+- The rule `UNNAMED_PANEL_TYPE`. When rows name as their panel rows of a type that
+  is not a panel type, one finding names each such type, with the number of those
+  rows and of the rows that name them. It is information, which the score does not
+  count, and the warnings on the rows stay. (#34)
 - A comparison has a PDF and an Excel report, on the page and in the API. Both
   name the version that made it, which is stored with it from now on: at its next
   start the server adds a column for it to the database. (#29)
