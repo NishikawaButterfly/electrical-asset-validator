@@ -28,7 +28,7 @@ export interface ValidationMetrics {
   info_count: number;
 }
 
-export interface ValidationDownloadUrls {
+export interface DownloadUrls {
   excel: string;
   pdf: string;
 }
@@ -41,7 +41,7 @@ export interface ValidationResult {
   quality_score: number;
   metrics: ValidationMetrics;
   issues: ValidationIssue[];
-  download_urls: ValidationDownloadUrls;
+  download_urls: DownloadUrls;
 }
 
 export interface ValidationSummary {
@@ -89,16 +89,27 @@ export interface ComparisonSummary {
   unchanged: number;
 }
 
-export interface ComparisonResult {
+export interface ComparisonHistoryItem {
   id: string;
   before_filename: string;
   after_filename: string;
   created_at: string;
+  software_version: string | null;
   summary: ComparisonSummary;
+}
+
+export interface ComparisonResult extends ComparisonHistoryItem {
   added: ComparisonAsset[];
   removed: ComparisonAsset[];
   changed: ChangedAsset[];
+  download_urls: DownloadUrls;
 }
+
+export type RunSummary =
+  | (ValidationSummary & { kind: "validation" })
+  | (ComparisonHistoryItem & { kind: "comparison" });
+
+export type RunKind = RunSummary["kind"];
 
 export type ReportFormat = "xlsx" | "pdf";
 

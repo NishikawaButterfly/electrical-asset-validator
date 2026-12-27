@@ -1,32 +1,20 @@
-import type { ReportFormat, ValidationResult } from "../types/api";
-import { clampQualityScore, formatQualityScore } from "../utils/format";
-import { Icon } from "./Icons";
+import type { ValidationResult } from "../types/api";
+import {
+  clampQualityScore,
+  describeRun,
+  formatDate,
+  formatQualityScore,
+} from "../utils/format";
 import { IssueTable } from "./IssueTable";
 import { MetricCard } from "./MetricCard";
+import {
+  DownloadError,
+  ReportActions,
+  type ReportDownload,
+} from "./ReportActions";
 
-interface ValidationResultsProps {
+interface ValidationResultsProps extends ReportDownload {
   result: ValidationResult;
-  downloading: ReportFormat | null;
-  downloadError: string | null;
-  onDownload: (format: ReportFormat) => void;
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(date);
-}
-
-function describeRun(result: ValidationResult): string {
-  const date = new Date(result.created_at);
-  const time = Number.isNaN(date.getTime())
-    ? result.created_at
-    : `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-  return `Run at ${time}, software version ${result.software_version ?? "not recorded"}`;
 }
 
 function scoreTone(score: number): string {
@@ -59,34 +47,10 @@ export function ValidationResults({
             <p>Completed {formatDate(result.created_at)}</p>
             <p>{describeRun(result)}</p>
           </div>
-          <div className="report-actions">
-            <button
-              className="button button--secondary"
-              disabled={downloading !== null}
-              onClick={() => onDownload("xlsx")}
-              type="button"
-            >
-              <Icon name="download" />
-              {downloading === "xlsx" ? "Preparing…" : "Download Excel"}
-            </button>
-            <button
-              className="button button--dark"
-              disabled={downloading !== null}
-              onClick={() => onDownload("pdf")}
-              type="button"
-            >
-              <Icon name="download" />
-              {downloading === "pdf" ? "Preparing…" : "Download PDF"}
-            </button>
-          </div>
+          <ReportActions downloading={downloading} onDownload={onDownload} />
         </div>
 
-        {downloadError && (
-          <div className="inline-alert inline-alert--error" role="alert">
-            <Icon name="warning" />
-            <span>{downloadError}</span>
-          </div>
-        )}
+        <DownloadError message={downloadError} />
 
         <div className="score-layout">
           <article className={`score-card score-card--${tone}`}>

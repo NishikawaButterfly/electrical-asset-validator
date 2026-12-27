@@ -1,47 +1,52 @@
 import { useState } from "react";
 import type { ComparisonResult } from "../types/api";
+import { describeRun, formatDate, visible } from "../utils/format";
 import { Icon } from "./Icons";
 import { MetricCard } from "./MetricCard";
+import {
+  DownloadError,
+  ReportActions,
+  type ReportDownload,
+} from "./ReportActions";
 
 type ChangeView = "changed" | "added" | "removed";
 
-interface ComparisonResultsProps {
+interface ComparisonResultsProps extends ReportDownload {
   result: ComparisonResult;
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(date);
 }
 
 function formatValue(value: string | number | boolean | null): string {
   if (value === null || value === "") return "Empty";
-  return String(value);
+  return visible(String(value));
 }
 
-export function ComparisonResults({ result }: ComparisonResultsProps) {
+export function ComparisonResults({
+  result,
+  downloading,
+  downloadError,
+  onDownload,
+}: ComparisonResultsProps) {
   const [view, setView] = useState<ChangeView>("changed");
 
   return (
     <div className="results-stack">
       <section className="panel" aria-labelledby="comparison-results-title">
-        <div className="panel__header comparison-heading">
+        <div className="panel__header">
           <div>
             <p className="eyebrow">Comparison complete</p>
             <h2 id="comparison-results-title">Revision summary</h2>
+            <div className="revision-pair" aria-label="Files compared">
+              <span title={result.before_filename}>{result.before_filename}</span>
+              <Icon name="arrow-right" />
+              <span title={result.after_filename}>{result.after_filename}</span>
+            </div>
             <p>Compared {formatDate(result.created_at)}</p>
+            <p>{describeRun(result)}</p>
           </div>
-          <div className="revision-pair" aria-label="Files compared">
-            <span title={result.before_filename}>{result.before_filename}</span>
-            <Icon name="arrow-right" />
-            <span title={result.after_filename}>{result.after_filename}</span>
-          </div>
+          <ReportActions downloading={downloading} onDownload={onDownload} />
         </div>
+
+        <DownloadError message={downloadError} />
 
         <div className="comparison-metrics">
           <MetricCard

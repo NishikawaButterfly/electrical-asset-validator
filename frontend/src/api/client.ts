@@ -1,9 +1,11 @@
 import type {
   ApiConfig,
   ColumnMapping,
+  ComparisonHistoryItem,
   ComparisonResult,
   InspectionResult,
   ReportFormat,
+  RunKind,
   SavedMapping,
   ValidationResult,
   ValidationSummary,
@@ -180,6 +182,17 @@ export const api = {
     });
   },
 
+  listComparisons(signal?: AbortSignal): Promise<ComparisonHistoryItem[]> {
+    return requestJson<ComparisonHistoryItem[]>("/comparisons", { signal });
+  },
+
+  getComparison(id: string, signal?: AbortSignal): Promise<ComparisonResult> {
+    return requestJson<ComparisonResult>(
+      `/comparisons/${encodeURIComponent(id)}`,
+      { signal },
+    );
+  },
+
   listMappings(signal?: AbortSignal): Promise<SavedMapping[]> {
     return requestJson<SavedMapping[]>("/mappings", { signal });
   },
@@ -200,15 +213,16 @@ export const api = {
     await request(`/mappings/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
 
-  reportUrl(validationId: string, format: ReportFormat): string {
-    return `${API_ROOT}/validations/${encodeURIComponent(validationId)}/report.${format}`;
+  reportUrl(kind: RunKind, id: string, format: ReportFormat): string {
+    return `${API_ROOT}/${kind}s/${encodeURIComponent(id)}/report.${format}`;
   },
 
   async downloadReport(
-    validationId: string,
+    kind: RunKind,
+    id: string,
     format: ReportFormat,
   ): Promise<Blob> {
-    const response = await fetch(this.reportUrl(validationId, format), {
+    const response = await fetch(this.reportUrl(kind, id, format), {
       credentials: "include",
       headers: {
         Accept:

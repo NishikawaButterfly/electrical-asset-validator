@@ -1536,12 +1536,9 @@ td code {
   font-size: 0.69rem;
 }
 
-.comparison-heading {
-  align-items: center;
-}
-
 .revision-pair {
   display: grid;
+  margin: 10px 0 12px;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) 25px minmax(0, 1fr);
   gap: 6px;
@@ -1693,6 +1690,7 @@ td code {
 
 .diff-value {
   max-width: 270px;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
@@ -1819,6 +1817,14 @@ td code {
   font-size: 0.67rem;
   font-weight: 800;
   place-items: center;
+}
+
+.comparison-pill {
+  padding: 6px 9px;
+  color: #3f5c70;
+  background: #edf2f5;
+  border-radius: 6px;
+  font-weight: 800;
 }
 
 .quality-pill--high {
