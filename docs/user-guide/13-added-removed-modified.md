@@ -83,6 +83,10 @@ identically.
 Empty cells are shown as **Empty** rather than left blank, so filling in a
 missing `panel_tag` reads `Empty → PNL-MCC-01`.
 
+A character that you could not see is written as its escape, and repeated spaces
+are kept. If one revision has a no-break space where the other has a common one,
+the change reads `Room\xa01 → Room 1`.
+
 Values that only differ in how the number was written do not appear at all.
 `22.0` becoming `22`, or `400` becoming `400.0`, is not a change
 (chapter [12](12-comparing-revisions.md)). Case is not normalized, so `active`

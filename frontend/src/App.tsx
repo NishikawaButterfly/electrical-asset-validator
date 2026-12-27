@@ -15,12 +15,15 @@ import { ColumnMappingPanel } from "./components/ColumnMappingPanel";
 import { ComparisonResults } from "./components/ComparisonResults";
 import { FileDropzone } from "./components/FileDropzone";
 import { Icon } from "./components/Icons";
-import { RecentValidations } from "./components/RecentValidations";
+import { RecentRuns } from "./components/RecentRuns";
 import { ValidationResults } from "./components/ValidationResults";
 import type {
+  ComparisonHistoryItem,
   ComparisonResult,
   InspectionResult,
   ReportFormat,
+  RunKind,
+  RunSummary,
   ValidationResult,
   ValidationSummary,
 } from "./types/api";
@@ -37,8 +40,24 @@ type SubmissionState = "idle" | "validating" | "comparing";
 type Revision = "before" | "after";
 type AbortRef = RefObject<AbortController | null>;
 
-function toSummary(result: ValidationResult): ValidationSummary {
+// The API returns at most this many of each kind when it is not told how many.
+const RECENT_RUNS = 50;
+
+function newestFirst(
+  validations: ValidationSummary[],
+  comparisons: ComparisonHistoryItem[],
+): RunSummary[] {
+  return [
+    ...validations.map((run) => ({ ...run, kind: "validation" as const })),
+    ...comparisons.map((run) => ({ ...run, kind: "comparison" as const })),
+  ]
+    .sort((one, other) => Date.parse(other.created_at) - Date.parse(one.created_at))
+    .slice(0, RECENT_RUNS);
+}
+
+function validationSummary(result: ValidationResult): RunSummary {
   return {
+    kind: "validation",
     id: result.id,
     filename: result.filename,
     created_at: result.created_at,
@@ -48,9 +67,25 @@ function toSummary(result: ValidationResult): ValidationSummary {
   };
 }
 
-function getDownloadName(filename: string, format: ReportFormat): string {
-  const baseName = filename.replace(/\.(csv|xlsx)$/i, "") || "validation";
-  return `${baseName}-validation-report.${format}`;
+function comparisonSummary(result: ComparisonResult): RunSummary {
+  return {
+    kind: "comparison",
+    id: result.id,
+    before_filename: result.before_filename,
+    after_filename: result.after_filename,
+    created_at: result.created_at,
+    software_version: result.software_version,
+    summary: result.summary,
+  };
+}
+
+function getDownloadName(
+  kind: RunKind,
+  filename: string,
+  format: ReportFormat,
+): string {
+  const baseName = filename.replace(/\.(csv|xlsx)$/i, "") || kind;
+  return `${baseName}-${kind}-report.${format}`;
 }
 
 function describeSavedMappings(shared: boolean, minutes: number): string {
@@ -74,7 +109,7 @@ export default function App() {
     useState<ValidationResult | null>(null);
   const [comparisonResult, setComparisonResult] =
     useState<ComparisonResult | null>(null);
-  const [recentItems, setRecentItems] = useState<ValidationSummary[]>([]);
+  const [recentItems, setRecentItems] = useState<RunSummary[]>([]);
   const [recentLoading, setRecentLoading] = useState(true);
   const [recentError, setRecentError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -147,10 +182,12 @@ export default function App() {
 
     const controller = new AbortController();
 
-    api
-      .listValidations(controller.signal)
-      .then((items) => {
-        setRecentItems(items);
+    Promise.all([
+      api.listValidations(controller.signal),
+      api.listComparisons(controller.signal),
+    ])
+      .then(([validations, comparisons]) => {
+        setRecentItems(newestFirst(validations, comparisons));
         setRecentError(null);
       })
       .catch((error: unknown) => {
@@ -225,6 +262,12 @@ export default function App() {
     );
   };
 
+  const addRecent = (run: RunSummary) =>
+    setRecentItems((items) => [
+      run,
+      ...items.filter((item) => item.id !== run.id),
+    ]);
+
   const handleValidation = async (event: FormEvent) => {
     event.preventDefault();
     if (!validationFile || isSubmitting) return;
@@ -240,10 +283,7 @@ export default function App() {
       );
       setValidationResult(result);
       setComparisonResult(null);
-      setRecentItems((items) => [
-        toSummary(result),
-        ...items.filter((item) => item.id !== result.id),
-      ]);
+      addRecent(validationSummary(result));
       revealResults(
         `Validation complete for ${result.filename}. Quality score ${formatQualityScore(result.quality_score)} out of 100 with ${result.metrics.issue_count} issues.`,
       );
@@ -270,6 +310,7 @@ export default function App() {
         mappingFor(revisionInspections.after, revisionSelections),
       );
       setComparisonResult(result);
+      addRecent(comparisonSummary(result));
       revealResults(
         `Comparison complete. ${result.summary.added} added, ${result.summary.removed} removed, and ${result.summary.changed} changed assets.`,
       );
@@ -280,20 +321,29 @@ export default function App() {
     }
   };
 
-  const handleOpenValidation = async (id: string) => {
+  const handleOpenRun = async (run: RunSummary) => {
     if (openingId) return;
 
-    setOpeningId(id);
+    setOpeningId(run.id);
     setSubmissionError(null);
     clearResults();
 
     try {
-      const result = await api.getValidation(id);
-      setMode("validate");
-      setValidationResult(result);
-      revealResults(
-        `Opened validation for ${result.filename}. Quality score ${formatQualityScore(result.quality_score)} out of 100 with ${result.metrics.issue_count} issues.`,
-      );
+      if (run.kind === "comparison") {
+        const result = await api.getComparison(run.id);
+        setMode("compare");
+        setComparisonResult(result);
+        revealResults(
+          `Opened comparison of ${result.before_filename} and ${result.after_filename}. ${result.summary.added} added, ${result.summary.removed} removed, and ${result.summary.changed} changed assets.`,
+        );
+      } else {
+        const result = await api.getValidation(run.id);
+        setMode("validate");
+        setValidationResult(result);
+        revealResults(
+          `Opened validation for ${result.filename}. Quality score ${formatQualityScore(result.quality_score)} out of 100 with ${result.metrics.issue_count} issues.`,
+        );
+      }
     } catch (error) {
       setSubmissionError(getErrorMessage(error));
     } finally {
@@ -301,18 +351,23 @@ export default function App() {
     }
   };
 
-  const handleDownload = async (format: ReportFormat) => {
-    if (!validationResult || downloading) return;
+  const handleDownload = async (
+    kind: RunKind,
+    id: string,
+    filename: string,
+    format: ReportFormat,
+  ) => {
+    if (downloading) return;
 
     setDownloading(format);
     setDownloadError(null);
 
     try {
-      const report = await api.downloadReport(validationResult.id, format);
+      const report = await api.downloadReport(kind, id, format);
       const objectUrl = URL.createObjectURL(report);
       const link = document.createElement("a");
       link.href = objectUrl;
-      link.download = getDownloadName(validationResult.filename, format);
+      link.download = getDownloadName(kind, filename, format);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -689,11 +744,33 @@ export default function App() {
                 <ValidationResults
                   downloadError={downloadError}
                   downloading={downloading}
-                  onDownload={handleDownload}
+                  onDownload={(format) =>
+                    void handleDownload(
+                      "validation",
+                      validationResult.id,
+                      validationResult.filename,
+                      format,
+                    )
+                  }
                   result={validationResult}
                 />
               )}
-              {comparisonResult && <ComparisonResults result={comparisonResult} />}
+              {comparisonResult && (
+                <ComparisonResults
+                  downloadError={downloadError}
+                  downloading={downloading}
+                  key={comparisonResult.id}
+                  onDownload={(format) =>
+                    void handleDownload(
+                      "comparison",
+                      comparisonResult.id,
+                      comparisonResult.after_filename,
+                      format,
+                    )
+                  }
+                  result={comparisonResult}
+                />
+              )}
             </section>
           )}
 
@@ -701,11 +778,11 @@ export default function App() {
             {completionAnnouncement}
           </p>
 
-          <RecentValidations
+          <RecentRuns
             error={recentBlocked ? null : recentError}
             items={recentBlocked ? [] : recentItems}
             loading={recentLoading && !recentBlocked}
-            onOpen={handleOpenValidation}
+            onOpen={handleOpenRun}
             openingId={openingId}
           />
         </div>

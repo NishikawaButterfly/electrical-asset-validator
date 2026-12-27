@@ -25,6 +25,17 @@ def escaped(character: str) -> str:
     return character.encode("unicode_escape").decode("ascii")
 
 
+def visible(text: str) -> str:
+    """Return a text with the escape of each character that would not be seen in it.
+
+    Those are the ones that Python does not count as printable: the control and
+    format characters, and every space but the common one.
+    """
+    return "".join(
+        character if character.isprintable() else escaped(character) for character in text
+    )
+
+
 def shown_value(value: str | None) -> str | None:
     """Return a value as a finding stores it, short and with nothing invisible in it.
 

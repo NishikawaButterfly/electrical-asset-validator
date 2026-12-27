@@ -59,6 +59,7 @@ const comparisonResult: ComparisonResult = {
   before_filename: "revision-a.csv",
   after_filename: "revision-b.xlsx",
   created_at: "2026-07-30T10:00:00Z",
+  software_version: "0.2.0",
   summary: {
     added: 1,
     removed: 1,
@@ -73,6 +74,10 @@ const comparisonResult: ComparisonResult = {
       changes: [{ field: "panel", before: "LV-01", after: "LV-02" }],
     },
   ],
+  download_urls: {
+    excel: "/api/v1/comparisons/comparison-1/report.xlsx",
+    pdf: "/api/v1/comparisons/comparison-1/report.pdf",
+  },
 };
 
 const matchedInspection: InspectionResult = {
@@ -119,7 +124,7 @@ describe("App", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Quality score")).not.toBeInTheDocument();
-    expect(await screen.findByText("No validations yet")).toBeInTheDocument();
+    expect(await screen.findByText("No runs yet")).toBeInTheDocument();
   });
 
   it("shows the demo notice only when the build sets one", async () => {
@@ -343,7 +348,7 @@ describe("App", () => {
   it("hides the token prompt on open deployments", async () => {
     render(<App />);
 
-    expect(await screen.findByText("No validations yet")).toBeInTheDocument();
+    expect(await screen.findByText("No runs yet")).toBeInTheDocument();
     expect(screen.queryByLabelText("API token")).not.toBeInTheDocument();
   });
 
@@ -505,6 +510,196 @@ function sentMapping(body: FormData | undefined, field: string): unknown {
   const value = body?.get(field);
   return typeof value === "string" ? JSON.parse(value) : null;
 }
+
+describe("Recent runs", () => {
+  // The answers by path, without the part that all have in common.
+  function serve(answers: Record<string, () => Response>) {
+    const requests: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input).replace(/^.*\/api\/v1\//, "");
+        requests.push(`${init?.method ?? "GET"} ${path}`);
+        return Promise.resolve(
+          (answers[path] ?? (() => jsonResponse([])))(),
+        );
+      }),
+    );
+    return requests;
+  }
+
+  const older = { ...validationResult, id: "validation-0", filename: "older.csv", created_at: "2026-07-29T09:30:00Z" };
+  const lists = {
+    validations: () => jsonResponse([validationResult, older]),
+    comparisons: () => jsonResponse([comparisonResult]),
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("lists validations and comparisons together, the newest first", async () => {
+    serve(lists);
+    render(<App />);
+
+    const comparison = await screen.findByRole("button", {
+      name: /revision-a\.csv → revision-b\.xlsx/,
+    });
+    expect(comparison).toHaveTextContent("Comparison3 assets differ");
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.querySelector("strong")?.title)
+      .filter(Boolean);
+    expect(names).toEqual([
+      "revision-a.csv → revision-b.xlsx",
+      "asset-register.csv",
+      "older.csv",
+    ]);
+  });
+
+  it("reopens a comparison and downloads both of its reports", async () => {
+    const requests = serve({
+      ...lists,
+      "comparisons/comparison-1": () => jsonResponse(comparisonResult),
+      "comparisons/comparison-1/report.xlsx": () => new Response("workbook"),
+      "comparisons/comparison-1/report.pdf": () => new Response("pdf"),
+    });
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: () => "blob:report",
+        revokeObjectURL: () => undefined,
+      }),
+    );
+    const saved: string[] = [];
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        saved.push(this.download);
+      });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(
+      await screen.findByRole("button", { name: /revision-a\.csv → / }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Revision summary" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Run at 2026-07-30 10:00 UTC, software version 0.2.0"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Compare revisions/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Download Excel" }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Download PDF" }));
+    await waitFor(() => expect(saved).toHaveLength(2));
+
+    expect(saved).toEqual([
+      "revision-b-comparison-report.xlsx",
+      "revision-b-comparison-report.pdf",
+    ]);
+    expect(requests.slice(-3)).toEqual([
+      "GET comparisons/comparison-1",
+      "GET comparisons/comparison-1/report.xlsx",
+      "GET comparisons/comparison-1/report.pdf",
+    ]);
+    click.mockRestore();
+  });
+
+  it("says why a report of a comparison could not be downloaded", async () => {
+    serve({
+      ...lists,
+      "comparisons/comparison-1": () => jsonResponse(comparisonResult),
+      "comparisons/comparison-1/report.pdf": () =>
+        jsonResponse({ detail: "Comparison not found." }, 404),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(
+      await screen.findByRole("button", { name: /revision-a\.csv → / }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Download PDF" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Comparison not found.",
+    );
+  });
+
+  it("puts a comparison in the list as soon as it is made", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        Promise.resolve(
+          jsonResponse(
+            init?.method !== "POST"
+              ? []
+              : String(input).endsWith("/comparisons")
+                ? {
+                    ...comparisonResult,
+                    summary: { added: 0, removed: 0, changed: 0, unchanged: 3 },
+                  }
+                : matchedInspection,
+          ),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText("No runs yet")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Compare revisions/ }));
+    const file = (name: string) => new File(["asset_tag"], name, { type: "text/csv" });
+    await user.upload(screen.getByLabelText("Before revision"), file("a.csv"));
+    await user.upload(screen.getByLabelText("After revision"), file("b.csv"));
+    await user.click(screen.getByRole("button", { name: "Compare revisions" }));
+
+    expect(
+      await screen.findByRole("button", { name: /revision-a\.csv → / }),
+    ).toHaveTextContent("ComparisonNo differences");
+  });
+
+  it("shows a difference that cannot be seen", async () => {
+    const changes = [
+      { field: "location", before: "Room\u00a01", after: "Room 1" },
+      { field: "panel_tag", before: null, after: "PNL-1" },
+    ];
+    serve({
+      ...lists,
+      "comparisons/comparison-1": () =>
+        jsonResponse({
+          ...comparisonResult,
+          changed: [{ asset_tag: "PDU-A-01", changes }],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(
+      await screen.findByRole("button", { name: /revision-a\.csv → / }),
+    );
+
+    expect(await screen.findByText("Room\\xa01")).toBeInTheDocument();
+    expect(screen.getByText("Room 1")).toBeInTheDocument();
+    expect(screen.getByText("Empty")).toBeInTheDocument();
+  });
+
+  it("does not show half a history when one of its lists fails", async () => {
+    serve({
+      ...lists,
+      comparisons: () => jsonResponse({ detail: "The database is busy." }, 500),
+    });
+    render(<App />);
+
+    expect(await screen.findByText("History is unavailable")).toBeInTheDocument();
+    expect(screen.getByText("The database is busy.")).toBeInTheDocument();
+    expect(screen.queryByText("asset-register.csv")).not.toBeInTheDocument();
+  });
+});
 
 describe("Column mapping in the Compare tab", () => {
   const tagAndPower = inspectionOf(

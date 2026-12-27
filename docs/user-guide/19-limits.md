@@ -151,9 +151,9 @@ level — rather than the whole estate.
 | Entries returned per request | 50 by default, 200 maximum |
 
 `limit` below 1 or above 200 is rejected with HTTP 422 rather than clamped. The
-web page never asks for more than the default, so **it shows at most your 50 most
-recent validations** and older ones are reachable only through the API with an
-`offset` (chapter [16](16-validation-history.md)).
+web page asks for the default of each kind and **shows at most your 50 most recent
+runs**, validations and comparisons together. Older ones are reachable only
+through the API with an `offset` (chapter [16](16-validation-history.md)).
 
 ## XLSX archive limits
 

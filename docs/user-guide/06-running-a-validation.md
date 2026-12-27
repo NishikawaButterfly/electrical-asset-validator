@@ -87,7 +87,7 @@ at 99.9. Information does not lower it, so look at that count too.
 
 One **validation** — a stored record holding the score, the counts, every
 finding, and a copy of the nine canonical columns of every row. It has an
-identifier, it appears at the top of **Recent validations**, and it can be
+identifier, it appears at the top of **Recent runs**, and it can be
 reopened later (chapter [16](16-validation-history.md)) and exported at any time.
 
 It is scoped to your browser session. Nobody else sees it, including a colleague

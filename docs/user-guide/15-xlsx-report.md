@@ -1,6 +1,6 @@
 # 15. The Excel report
 
-[← The PDF report](14-pdf-report.md) · [Manual index](README.md) · [Next: Validation history →](16-validation-history.md)
+[← The PDF report](14-pdf-report.md) · [Manual index](README.md) · [Next: Run history →](16-validation-history.md)
 
 ## Downloading it
 
@@ -134,10 +134,27 @@ auto-filter applied and column widths fitted to the content between 10 and 45
 characters. Nothing is colour-coded by severity — filter the `severity` column
 instead.
 
+## The report of a comparison
+
+The workbook of a comparison (chapter
+[12](12-comparing-revisions.md#taking-a-comparison-away)) has four sheets:
+
+| Sheet | Columns | Rows |
+|-------|---------|------|
+| `Summary` | `Metric`, `Value` | The comparison ID, both filenames, when it ran, the four counts, the number of changed fields, and the software version |
+| `Changed` | `asset_tag`, `field`, `before`, `after` | One for each field that changed |
+| `Added` | `asset_tag`, `row` | One for each asset that only the after file has, with its row there |
+| `Removed` | `asset_tag`, `row` | One for each asset that only the before file has, with its row there |
+
+`before` and `after` are the values themselves: a number is a number, a long text
+is complete, and a blank cell was blank in that file. Formula-looking values and
+the formatting are as above.
+
+Over the API it is at `/api/v1/comparisons/<id>/report.xlsx`, and the file is
+named `comparison-<id>.xlsx`.
+
 ## What is not in it
 
-- **No comparison data.** Comparisons have no export
-  (chapter [12](12-comparing-revisions.md)).
 - **No pivot tables, charts, or per-rule totals.** Build them yourself from the
   Issues sheet.
 - **No protection or signing.** The workbook is fully editable, so it is a
@@ -146,4 +163,4 @@ instead.
 
 ---
 
-[← The PDF report](14-pdf-report.md) · [Manual index](README.md) · [Next: Validation history →](16-validation-history.md)
+[← The PDF report](14-pdf-report.md) · [Manual index](README.md) · [Next: Run history →](16-validation-history.md)

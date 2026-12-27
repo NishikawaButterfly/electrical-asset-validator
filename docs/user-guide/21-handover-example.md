@@ -176,8 +176,9 @@ Six questions for the meeting, and only the software can tell you to ask them:
    is isolated.
 6. `DB-001` moved from 400 to 415 V. Almost certainly a data correction, but ask.
 
-**Copy this off the screen before you navigate away.** A comparison has no export
-and cannot be reopened from the page (chapter [12](12-comparing-revisions.md)).
+**Download the PDF** of the comparison for the pack. If you forget, reopen the
+comparison from **Recent runs** and download it then
+(chapter [16](16-validation-history.md)).
 
 ## Step 7 — Assemble the evidence
 
@@ -209,8 +210,8 @@ The pack for Thursday, then:
 | The list of errors returned to the contractor | Issues sheet, filtered to `error` |
 | The corrected register's clean certificate | PDF report from step 4 |
 | The corrected register as validated | Data sheet of the step 4 Excel report |
-| What changed since the last issued revision | Copied from step 6 |
-| The date each validation ran, and the software version | The last line of each PDF page, or the Summary sheet |
+| What changed since the last issued revision | PDF report from step 6 |
+| The date of each run, and the software version | The last line of each PDF page, or the Summary sheet |
 | Warnings accepted rather than fixed, with reasons | **You write this.** Nothing in the tool records it |
 
 ## What you can now say

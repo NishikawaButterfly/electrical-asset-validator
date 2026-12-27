@@ -19,7 +19,7 @@ from fastapi import (
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, selectinload, undefer_group
 from sqlalchemy.orm.exc import StaleDataError
 
 from . import __version__
@@ -37,6 +37,7 @@ from .models import (
 from .schemas import (
     AssetSnapshot,
     ChangedAsset,
+    ComparisonHistoryItem,
     ComparisonResponse,
     ComparisonSummary,
     ConfigResponse,
@@ -64,7 +65,12 @@ from .services.ingest import (
     parse_column_mapping,
     parse_dataset,
 )
-from .services.reports import build_excel_report, build_pdf_report
+from .services.reports import (
+    build_comparison_excel_report,
+    build_comparison_pdf_report,
+    build_excel_report,
+    build_pdf_report,
+)
 from .services.saved_mapping import (
     MAX_SAVED_MAPPINGS,
     check_name,
@@ -74,6 +80,9 @@ from .services.saved_mapping import (
 from .services.validation import validate_dataset
 
 router = APIRouter()
+
+XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PDF_MEDIA_TYPE = "application/pdf"
 
 
 def _settings(request: Request) -> Settings:
@@ -190,18 +199,29 @@ def _history_item(validation: ValidationRun) -> ValidationHistoryItem:
     )
 
 
-def _comparison_response(comparison: ComparisonRun) -> ComparisonResponse:
-    return ComparisonResponse(
+def _comparison_history_item(comparison: ComparisonRun) -> ComparisonHistoryItem:
+    return ComparisonHistoryItem(
         id=comparison.id,
         before_filename=comparison.before_filename,
         after_filename=comparison.after_filename,
         created_at=_utc_datetime(comparison.created_at),
+        software_version=comparison.software_version,
         summary=ComparisonSummary(
             added=comparison.added_count,
             removed=comparison.removed_count,
             changed=comparison.changed_count,
             unchanged=comparison.unchanged_count,
         ),
+    )
+
+
+def _comparison_response(
+    comparison: ComparisonRun,
+    api_prefix: str = "/api/v1",
+) -> ComparisonResponse:
+    route = f"/{api_prefix.strip('/')}/comparisons/{comparison.id}"
+    return ComparisonResponse(
+        **_comparison_history_item(comparison).model_dump(),
         added=[AssetSnapshot.model_validate(item) for item in comparison.added],
         removed=[AssetSnapshot.model_validate(item) for item in comparison.removed],
         changed=[
@@ -211,6 +231,7 @@ def _comparison_response(comparison: ComparisonRun) -> ComparisonResponse:
             )
             for item in comparison.changed
         ],
+        download_urls=DownloadUrls(excel=f"{route}/report.xlsx", pdf=f"{route}/report.pdf"),
     )
 
 
@@ -240,6 +261,32 @@ def _load_validation(
     if validation is None:
         raise HTTPException(status_code=404, detail="Validation not found.")
     return validation
+
+
+def _load_comparison(
+    session: Session,
+    comparison_id: str,
+    scope_key: str,
+) -> ComparisonRun:
+    comparison = session.scalar(
+        select(ComparisonRun)
+        .options(undefer_group("details"))
+        .where(
+            ComparisonRun.id == comparison_id,
+            ComparisonRun.session_token == scope_key,
+        )
+    )
+    if comparison is None:
+        raise HTTPException(status_code=404, detail="Comparison not found.")
+    return comparison
+
+
+def _attachment(report: bytes, media_type: str, filename: str) -> StreamingResponse:
+    return StreamingResponse(
+        BytesIO(report),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/health", response_model=HealthResponse, tags=["system"])
@@ -378,13 +425,8 @@ def download_excel_report(
     scope_key: str = Depends(get_scope_key),
 ) -> StreamingResponse:
     validation = _load_validation(session, validation_id, scope_key)
-    report = build_excel_report(validation)
-    return StreamingResponse(
-        BytesIO(report),
-        media_type=("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-        headers={
-            "Content-Disposition": (f'attachment; filename="validation-{validation.id}.xlsx"')
-        },
+    return _attachment(
+        build_excel_report(validation), XLSX_MEDIA_TYPE, f"validation-{validation.id}.xlsx"
     )
 
 
@@ -399,13 +441,8 @@ def download_pdf_report(
     scope_key: str = Depends(get_scope_key),
 ) -> StreamingResponse:
     validation = _load_validation(session, validation_id, scope_key)
-    report = build_pdf_report(validation)
-    return StreamingResponse(
-        BytesIO(report),
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": (f'attachment; filename="validation-{validation.id}.pdf"')
-        },
+    return _attachment(
+        build_pdf_report(validation), PDF_MEDIA_TYPE, f"validation-{validation.id}.pdf"
     )
 
 
@@ -451,6 +488,7 @@ def create_comparison(  # noqa: PLR0913, PLR0917 -- every parameter is a FastAPI
         session_token=scope_key,
         before_filename=_safe_filename(before_file.filename, "before"),
         after_filename=_safe_filename(after_file.filename, "after"),
+        software_version=__version__,
         added_count=len(outcome.added),
         removed_count=len(outcome.removed),
         changed_count=len(outcome.changed),
@@ -493,7 +531,28 @@ def create_comparison(  # noqa: PLR0913, PLR0917 -- every parameter is a FastAPI
 
     session.add(comparison)
     session.commit()
-    return _comparison_response(comparison)
+    return _comparison_response(comparison, settings.api_prefix)
+
+
+@router.get(
+    "/comparisons",
+    response_model=list[ComparisonHistoryItem],
+    tags=["comparisons"],
+)
+def list_comparisons(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+    scope_key: str = Depends(get_scope_key),
+) -> list[ComparisonHistoryItem]:
+    comparisons = session.scalars(
+        select(ComparisonRun)
+        .where(ComparisonRun.session_token == scope_key)
+        .order_by(ComparisonRun.created_at.desc(), ComparisonRun.id.desc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return [_comparison_history_item(comparison) for comparison in comparisons]
 
 
 @router.get(
@@ -502,19 +561,51 @@ def create_comparison(  # noqa: PLR0913, PLR0917 -- every parameter is a FastAPI
     tags=["comparisons"],
 )
 def get_comparison(
+    request: Request,
     comparison_id: str,
     session: Session = Depends(get_session),
     scope_key: str = Depends(get_scope_key),
 ) -> ComparisonResponse:
-    comparison = session.scalar(
-        select(ComparisonRun).where(
-            ComparisonRun.id == comparison_id,
-            ComparisonRun.session_token == scope_key,
-        )
+    return _comparison_response(
+        _load_comparison(session, comparison_id, scope_key),
+        _settings(request).api_prefix,
     )
-    if comparison is None:
-        raise HTTPException(status_code=404, detail="Comparison not found.")
-    return _comparison_response(comparison)
+
+
+@router.get(
+    "/comparisons/{comparison_id}/report.xlsx",
+    response_class=StreamingResponse,
+    tags=["reports"],
+)
+def download_comparison_excel_report(
+    comparison_id: str,
+    session: Session = Depends(get_session),
+    scope_key: str = Depends(get_scope_key),
+) -> StreamingResponse:
+    comparison = _load_comparison(session, comparison_id, scope_key)
+    return _attachment(
+        build_comparison_excel_report(comparison),
+        XLSX_MEDIA_TYPE,
+        f"comparison-{comparison.id}.xlsx",
+    )
+
+
+@router.get(
+    "/comparisons/{comparison_id}/report.pdf",
+    response_class=StreamingResponse,
+    tags=["reports"],
+)
+def download_comparison_pdf_report(
+    comparison_id: str,
+    session: Session = Depends(get_session),
+    scope_key: str = Depends(get_scope_key),
+) -> StreamingResponse:
+    comparison = _load_comparison(session, comparison_id, scope_key)
+    return _attachment(
+        build_comparison_pdf_report(comparison),
+        PDF_MEDIA_TYPE,
+        f"comparison-{comparison.id}.pdf",
+    )
 
 
 @router.post(

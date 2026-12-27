@@ -99,13 +99,22 @@ class ComparisonRun(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, index=True
     )
+    # As ValidationRun.software_version.
+    software_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     added_count: Mapped[int] = mapped_column(Integer)
     removed_count: Mapped[int] = mapped_column(Integer)
     changed_count: Mapped[int] = mapped_column(Integer)
     unchanged_count: Mapped[int] = mapped_column(Integer)
-    added: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
-    removed: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
-    changed: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    # A list of comparisons shows none of these, and they can be large.
+    added: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, deferred=True, deferred_group="details"
+    )
+    removed: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, deferred=True, deferred_group="details"
+    )
+    changed: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, deferred=True, deferred_group="details"
+    )
 
     diffs: Mapped[list[ComparisonDiff]] = relationship(
         back_populates="comparison",

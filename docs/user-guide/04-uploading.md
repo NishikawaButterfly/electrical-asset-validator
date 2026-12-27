@@ -12,8 +12,8 @@ Open the address your operator gave you. The page has one working area, headed
 | **Validate file** | One register | A score and a finding list (chapter [6](06-running-a-validation.md)) |
 | **Compare revisions** | Two registers, before and after | Added, removed, and changed assets (chapter [12](12-comparing-revisions.md)) |
 
-Below the working area is **Recent validations** — the history of runs from this
-browser (chapter [16](16-validation-history.md)). On a deployment that requires a
+Below the working area is **Recent runs** — the history of the validations and
+comparisons from this browser (chapter [16](16-validation-history.md)). On a deployment that requires a
 token, an **API token required** panel appears above everything else; see chapter
 [17](17-authentication.md).
 

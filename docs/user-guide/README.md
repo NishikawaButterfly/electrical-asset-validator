@@ -27,7 +27,8 @@ required cells left empty, ratings that cannot be real, loads pointing at panels
 that do not exist in the file. It scores the register, lists every finding with
 the row and field it came from, and exports that list as a PDF or an Excel
 workbook you can attach to a handover pack. It also compares two revisions of
-the same register and tells you which assets were added, removed, and changed.
+the same register, tells you which assets were added, removed, and changed, and
+exports that in the same two formats.
 
 It checks **data quality, not electrical engineering**. It does not know whether
 a 22 kW motor is correctly protected, whether a cable is sized for its load, or
@@ -60,7 +61,7 @@ single register from first upload to the evidence a handover meeting asks for.
 | 13 | [Added, removed, and modified assets](13-added-removed-modified.md) | Exactly what each category means, including renamed tags |
 | 14 | [The PDF report](14-pdf-report.md) | What is on each page and when to use it |
 | 15 | [The Excel report](15-xlsx-report.md) | What is on each sheet and when to use it |
-| 16 | [Validation history](16-validation-history.md) | Reopening a past run, and what history does not keep |
+| 16 | [Run history](16-validation-history.md) | Reopening a past run, and what history does not keep |
 | 17 | [Authentication](17-authentication.md) | Open deployments and token deployments |
 | 18 | [Privacy and retention](18-privacy-and-retention.md) | What is stored, for how long, who can read it — and the public demo |
 | 19 | [Limits](19-limits.md) | Every cap, with the message you get when you cross it |

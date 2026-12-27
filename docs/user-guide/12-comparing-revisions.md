@@ -210,15 +210,25 @@ If both files have the same headers, one field `mapping` does for both. Every
 header in it must then be in both files. A request with `mapping` and one of the
 other two is refused with HTTP 422.
 
+The answer has a `download_urls` object with the paths of both reports, and
+`/api/v1/comparisons` lists the comparisons of your session
+(chapter [16](16-validation-history.md#over-the-api)).
+
+## Taking a comparison away
+
+**Download Excel** and **Download PDF**, top right of the result, give you a
+report of the comparison. It is named after the later file: comparing
+`revision-a.csv` with `revision-b.csv` gives
+`revision-b-comparison-report.pdf`. What is in each is in chapters
+[14](14-pdf-report.md#the-report-of-a-comparison) and
+[15](15-xlsx-report.md#the-report-of-a-comparison).
+
+The comparison also stays in **Recent runs** at the bottom of the page. You can
+open it again from there and download the same reports, as long as the run still
+exists (chapter [16](16-validation-history.md)).
+
 ## What a comparison does not give you
 
-- **No export.** There is no PDF or Excel download for a comparison, and no
-  print view. To get the result into a handover pack you copy it off the screen,
-  or fetch the JSON from the API.
-- **No history.** **Recent validations** lists validations only. A comparison
-  can be fetched again by its identifier, which the page never shows you — so in
-  practice, from the browser, a comparison is gone the moment you navigate away.
-  Chapter [16](16-validation-history.md).
 - **No validation of the two files.** A comparison tells you what changed, not
   whether either revision is any good. Run both through the validator separately.
 - **No list of the unchanged assets.** You get the count, never the tags.

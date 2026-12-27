@@ -1,6 +1,6 @@
 # 17. Authentication
 
-[← Validation history](16-validation-history.md) · [Manual index](README.md) · [Next: Privacy and retention →](18-privacy-and-retention.md)
+[← Run history](16-validation-history.md) · [Manual index](README.md) · [Next: Privacy and retention →](18-privacy-and-retention.md)
 
 The software runs in one of two modes, chosen by whoever deployed it. You cannot
 switch between them, and you can tell which one you are in at a glance.
@@ -143,4 +143,4 @@ report attached as the evidence.
 
 ---
 
-[← Validation history](16-validation-history.md) · [Manual index](README.md) · [Next: Privacy and retention →](18-privacy-and-retention.md)
+[← Run history](16-validation-history.md) · [Manual index](README.md) · [Next: Privacy and retention →](18-privacy-and-retention.md)

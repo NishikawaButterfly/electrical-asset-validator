@@ -99,15 +99,20 @@ class ChangedAsset(BaseModel):
     changes: list[FieldChange]
 
 
-class ComparisonResponse(BaseModel):
+class ComparisonHistoryItem(BaseModel):
     id: str
     before_filename: str
     after_filename: str
     created_at: datetime
+    software_version: str | None
     summary: ComparisonSummary
+
+
+class ComparisonResponse(ComparisonHistoryItem):
     added: list[AssetSnapshot]
     removed: list[AssetSnapshot]
     changed: list[ChangedAsset]
+    download_urls: DownloadUrls
 
 
 class InspectedColumn(BaseModel):

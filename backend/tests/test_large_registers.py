@@ -6,6 +6,7 @@ answer on every machine.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -100,3 +101,19 @@ async def test_only_the_workbook_reads_the_stored_register(
         reads[path] = any("validation_runs.records" in statement for statement in sent)
 
     assert reads == {path: path.endswith(".xlsx") for path in reads}
+
+
+@pytest.mark.anyio
+async def test_a_list_of_comparisons_does_not_read_what_changed(
+    client: AsyncClient, clean_csv: bytes
+) -> None:
+    upload = ("register.csv", clean_csv, "text/csv")
+    files = {"before_file": upload, "after_file": upload}
+    created = (await client.post("/api/v1/comparisons", files=files)).json()
+    details = {"added", "removed", "changed"}
+    for path, read in (("", set()), (f"/{created['id']}", details)):
+        with statements() as sent:
+            assert (await client.get(f"/api/v1/comparisons{path}")).status_code == 200
+        # One query brings all that the answer needs.
+        [query] = [statement for statement in sent if "FROM comparison_runs" in statement]
+        assert details & set(re.findall(r"comparison_runs\.(\w+)", query)) == read

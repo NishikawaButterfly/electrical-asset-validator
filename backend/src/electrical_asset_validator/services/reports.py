@@ -5,11 +5,12 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from functools import partial
 from io import BytesIO
+from itertools import chain
 from typing import Any, cast
 from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
-from openpyxl.cell import Cell, WriteOnlyCell
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
@@ -20,6 +21,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
+    CondPageBreak,
     Flowable,
     Paragraph,
     SimpleDocTemplate,
@@ -28,8 +30,8 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..models import ValidationIssue, ValidationRun
-from .finding_value import escaped, missing_value
+from ..models import ComparisonRun, ValidationIssue, ValidationRun
+from .finding_value import escaped, missing_value, visible
 from .ingest import CANONICAL_COLUMNS
 from .pdf_text import BOLD, REGULAR, REPLACEMENT, compose, printed
 
@@ -45,7 +47,15 @@ PDF_MARGIN = 12 * mm
 # reportlab keeps this distance between the margin and the text.
 PDF_PADDING = 6
 VERSION_NOT_RECORDED = "not recorded"
+# What a comparison shows for a blank cell, on the page too.
+EMPTY = "Empty"
+# How much of what two long values have in common is shown before they differ.
+PDF_COMMON_CHARACTERS = 50
 NO_BREAK_SPACE = "\N{NO-BREAK SPACE}"
+PDF_TRUNCATION_NOTE = (
+    "Long values are truncated in this PDF for readability; "
+    "the XLSX report preserves the accepted source values."
+)
 PDF_REPLACEMENT_NOTE = (
     f"This PDF cannot show some characters of the register and prints {REPLACEMENT} "
     "in their place; the XLSX report preserves the accepted source values."
@@ -60,10 +70,20 @@ def _utc_isoformat(value: datetime) -> str:
     return _utc(value).isoformat().replace("+00:00", "Z")
 
 
-def _text_cell(sheet: Worksheet, text: str) -> Cell:
-    """Return a cell that shows this text, whatever it starts with."""
-    text = NOT_IN_A_WORKBOOK.sub(lambda found: escaped(found[0]), text)
+class _Remark(str):
+    """Something that a report says, and not the register."""
+
+    __slots__ = ()
+
+
+def _excel_cell(sheet: Worksheet, value: Any) -> Any:
+    """Return what to append for a value, so that a text stays that text."""
+    if not isinstance(value, str):
+        return value
+    text = NOT_IN_A_WORKBOOK.sub(lambda found: escaped(found[0]), value)
     cell = WriteOnlyCell(sheet, value=text)
+    if isinstance(value, _Remark):
+        cell.font = REMARK_FONT
     if text.startswith(("=", "+", "-", "@")):
         # Preserve the exact source text while forcing Excel to display it as a
         # literal. Prefixing an apostrophe would exceed Excel's 32,767-character
@@ -73,19 +93,12 @@ def _text_cell(sheet: Worksheet, text: str) -> Cell:
     return cell
 
 
-def _remark_cell(sheet: Worksheet, remark: str) -> Cell:
-    """Return a cell with something that the report says, and not the register."""
-    cell = _text_cell(sheet, remark)
-    cell.font = REMARK_FONT
-    return cell
-
-
-def _append_excel_row(sheet: Worksheet, values: Iterable[Any]) -> None:
-    # Each cell is ready before it goes in. Looking for the row afterwards, with
-    # sheet.max_row, goes through every cell of the sheet each time.
-    sheet.append(
-        [_text_cell(sheet, value) if isinstance(value, str) else value for value in values]
-    )
+def _fill_sheet(sheet: Worksheet, header: Iterable[str], rows: Iterable[Iterable[Any]]) -> None:
+    for values in chain([header], rows):
+        # Each cell is ready before it goes in. Looking for the row afterwards,
+        # with sheet.max_row, goes through every cell of the sheet each time.
+        sheet.append([_excel_cell(sheet, value) for value in values])
+    _style_sheet(sheet)
 
 
 def _style_sheet(sheet: Worksheet) -> None:
@@ -104,67 +117,84 @@ def _style_sheet(sheet: Worksheet) -> None:
         )
 
 
-def build_excel_report(validation: ValidationRun) -> bytes:
+def _workbook(
+    summary: Iterable[tuple[str, Any]],
+    sheets: Iterable[tuple[str, Iterable[str], Iterable[Iterable[Any]]]],
+) -> bytes:
+    """Return a workbook with a Summary sheet and one for each title, header and rows."""
     workbook = Workbook()
     # The stubs mark .active as optional and possibly read-only; a Workbook
     # created in write mode always starts with one writable worksheet.
-    summary = cast(Worksheet, workbook.active)
-    summary.title = "Summary"
-    _append_excel_row(summary, ["Metric", "Value"])
-    for label, value in (
-        ("Validation ID", validation.id),
-        ("Source file", validation.filename),
-        ("Created at", _utc_isoformat(validation.created_at)),
-        ("Quality score", validation.quality_score),
-        ("Total rows", validation.total_rows),
-        ("Valid rows", validation.valid_rows),
-        ("Issues", validation.issue_count),
-        ("Returned issue details", validation.returned_issue_count),
-        ("Issue details truncated", validation.issues_truncated),
-        ("Errors", validation.error_count),
-        ("Warnings", validation.warning_count),
-        ("Information", validation.info_count),
-        ("Software version", validation.software_version or VERSION_NOT_RECORDED),
-    ):
-        _append_excel_row(summary, [label, value])
-    _style_sheet(summary)
-
-    issues = workbook.create_sheet("Issues")
-    # The value is last, so that the other columns stay where they were.
-    _append_excel_row(
-        issues,
-        ["severity", "rule", "row", "asset_tag", "field", "message", "suggestion", "value"],
-    )
-    for issue in validation.issues:
-        _append_excel_row(
-            issues,
-            [
-                issue.severity,
-                issue.rule,
-                issue.row_number,
-                issue.asset_tag,
-                issue.field,
-                issue.message,
-                issue.suggestion,
-                _remark_cell(issues, missing_value(issue.rule))
-                if issue.value is None
-                else issue.value,
-            ],
-        )
-    _style_sheet(issues)
-
-    data = workbook.create_sheet("Data")
-    _append_excel_row(data, CANONICAL_COLUMNS)
-    for record in validation.records:
-        _append_excel_row(
-            data,
-            [record.get(column) for column in CANONICAL_COLUMNS],
-        )
-    _style_sheet(data)
+    first = cast(Worksheet, workbook.active)
+    first.title = "Summary"
+    _fill_sheet(first, ["Metric", "Value"], summary)
+    for title, header, rows in sheets:
+        _fill_sheet(workbook.create_sheet(title), header, rows)
 
     output = BytesIO()
     workbook.save(output)
     return output.getvalue()
+
+
+def _shown(issue: ValidationIssue) -> str:
+    return _Remark(missing_value(issue.rule)) if issue.value is None else issue.value
+
+
+def build_excel_report(validation: ValidationRun) -> bytes:
+    return _workbook(
+        [
+            ("Validation ID", validation.id),
+            ("Source file", validation.filename),
+            ("Created at", _utc_isoformat(validation.created_at)),
+            ("Quality score", validation.quality_score),
+            ("Total rows", validation.total_rows),
+            ("Valid rows", validation.valid_rows),
+            ("Issues", validation.issue_count),
+            ("Returned issue details", validation.returned_issue_count),
+            ("Issue details truncated", validation.issues_truncated),
+            ("Errors", validation.error_count),
+            ("Warnings", validation.warning_count),
+            ("Information", validation.info_count),
+            ("Software version", validation.software_version or VERSION_NOT_RECORDED),
+        ],
+        [
+            (
+                "Issues",
+                # The value is last, so that the other columns stay where they were.
+                [
+                    "severity",
+                    "rule",
+                    "row",
+                    "asset_tag",
+                    "field",
+                    "message",
+                    "suggestion",
+                    "value",
+                ],
+                (
+                    [
+                        issue.severity,
+                        issue.rule,
+                        issue.row_number,
+                        issue.asset_tag,
+                        issue.field,
+                        issue.message,
+                        issue.suggestion,
+                        _shown(issue),
+                    ]
+                    for issue in validation.issues
+                ),
+            ),
+            (
+                "Data",
+                CANONICAL_COLUMNS,
+                (
+                    [record.get(column) for column in CANONICAL_COLUMNS]
+                    for record in validation.records
+                ),
+            ),
+        ],
+    )
 
 
 class _PdfText:
@@ -174,6 +204,8 @@ class _PdfText:
         self.complete = True
 
     def __call__(self, value: Any) -> str:
+        if isinstance(value, _Remark):
+            return f'<font color="#{REMARK_COLOR}">{escape(value)}</font>'
         text = "" if value is None else compose(str(value))
         if len(text) > MAX_PDF_TEXT_CHARACTERS:
             text = text[: MAX_PDF_TEXT_CHARACTERS - 1] + "…"
@@ -182,14 +214,10 @@ class _PdfText:
             self.complete = False
         return escape(shown)
 
-
-def _pdf_value(issue: ValidationIssue, pdf_text: _PdfText) -> str:
-    if issue.value is None:
-        return f'<font color="#{REMARK_COLOR}">{missing_value(issue.rule)}</font>'
-    # reportlab joins repeated spaces, which can be what the finding is about.
-    return re.sub(
-        " {2,}", lambda run: " " + NO_BREAK_SPACE * (len(run[0]) - 1), pdf_text(issue.value)
-    )
+    def exact(self, value: Any) -> str:
+        """Prepare a value whose spaces can be what the report is about."""
+        # reportlab joins repeated spaces.
+        return re.sub(" {2,}", lambda run: " " + NO_BREAK_SPACE * (len(run[0]) - 1), self(value))
 
 
 class _ReportCanvas(Canvas):
@@ -199,10 +227,10 @@ class _ReportCanvas(Canvas):
     until then.
     """
 
-    def __init__(self, *args: Any, validation: ValidationRun, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, run: ValidationRun | ComparisonRun, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        created_at = _utc(validation.created_at)
-        version = validation.software_version or VERSION_NOT_RECORDED
+        created_at = _utc(run.created_at)
+        version = run.software_version or VERSION_NOT_RECORDED
         self._run = printed(
             compose(f"Run at {created_at:%Y-%m-%d %H:%M} UTC, software version {version}")
         )
@@ -227,7 +255,7 @@ class _ReportCanvas(Canvas):
         super().save()
 
 
-class _FindingsTable(Table):
+class _DetailTable(Table):
     """A table that cuts a row in two only when an empty page is not enough for it."""
 
     def split(self, availWidth: float, availHeight: float) -> list[Flowable]:
@@ -236,101 +264,229 @@ class _FindingsTable(Table):
         return super().split(availWidth, availHeight)
 
 
-def build_pdf_report(validation: ValidationRun) -> bytes:
-    output = BytesIO()
-    document = SimpleDocTemplate(
-        output,
-        pagesize=landscape(A4),
-        leftMargin=PDF_MARGIN,
-        rightMargin=PDF_MARGIN,
-        topMargin=PDF_MARGIN,
-        bottomMargin=PDF_MARGIN,
-        title=f"Validation report {validation.id}",
-        author="Electrical Asset Validator",
-        # A page names the font it starts with even when no text is set in it.
-        initialFontName=REGULAR.fontName,
-        # Keep the time of the export out of the identifier of the file.
-        invariant=1,
-    )
-    styles = getSampleStyleSheet()
-    for name in ("Title", "Heading2"):
-        styles[name].fontName = BOLD.fontName
-    styles["BodyText"].fontName = REGULAR.fontName
-    body = ParagraphStyle(
-        "ReportBody",
-        parent=styles["BodyText"],
-        fontSize=7,
-        leading=9,
-        alignment=TA_LEFT,
-    )
-    pdf_text = _PdfText()
-    story: list[Any] = [
-        Paragraph("Electrical Asset Validation Report", styles["Title"]),
-        Paragraph(
-            f"Source: {pdf_text(validation.filename)} &nbsp;&nbsp; "
-            f"Validation ID: {escape(validation.id)}",
-            styles["BodyText"],
-        ),
-    ]
-    after_source = len(story)
-    story.append(Spacer(1, 5 * mm))
+class _PdfReport:
+    """The parts of a PDF report, one under the other."""
 
-    summary_data = [
-        ["Quality score", "Rows", "Valid rows", "Errors", "Warnings", "Information"],
-        [
-            f"{validation.quality_score:.1f}",
-            str(validation.total_rows),
-            str(validation.valid_rows),
-            str(validation.error_count),
-            str(validation.warning_count),
-            str(validation.info_count),
-        ],
-    ]
-    summary_table = Table(summary_data, repeatRows=1)
-    summary_table.setStyle(_table_style())
-    story.extend([summary_table, Spacer(1, 6 * mm)])
-
-    story.append(Paragraph("Findings", styles["Heading2"]))
-    story.append(
-        Paragraph(
-            "Long values are truncated in this PDF for readability; "
-            "the XLSX report preserves the accepted source values.",
-            styles["BodyText"],
+    def __init__(self, run: ValidationRun | ComparisonRun) -> None:
+        self._run = run
+        self._styles = getSampleStyleSheet()
+        for name in ("Title", "Heading2"):
+            self._styles[name].fontName = BOLD.fontName
+        self._styles["BodyText"].fontName = REGULAR.fontName
+        self._cell = ParagraphStyle(
+            "ReportBody",
+            parent=self._styles["BodyText"],
+            fontSize=7,
+            leading=9,
+            alignment=TA_LEFT,
         )
-    )
-    story.append(Spacer(1, 2 * mm))
-    if validation.issues:
-        issue_data: list[list[Any]] = [
-            ["Severity", "Rule", "Row", "Asset tag", "Field", "Value", "Message", "Suggestion"]
-        ]
-        for issue in validation.issues:
-            issue_data.append(
-                [
-                    Paragraph(pdf_text(issue.severity), body),
-                    Paragraph(pdf_text(issue.rule), body),
-                    Paragraph(pdf_text(issue.row_number), body),
-                    Paragraph(pdf_text(issue.asset_tag), body),
-                    Paragraph(pdf_text(issue.field), body),
-                    Paragraph(_pdf_value(issue, pdf_text), body),
-                    Paragraph(pdf_text(issue.message), body),
-                    Paragraph(pdf_text(issue.suggestion), body),
-                ]
-            )
-        issue_table = _FindingsTable(
-            issue_data,
+        self._parts: list[Flowable] = []
+        self.text = _PdfText()
+
+    def paragraph(self, markup: str, style: str = "BodyText") -> None:
+        self._parts.append(Paragraph(markup, self._styles[style]))
+
+    def heading(self, text: str) -> None:
+        # Not at the end of a page, away from what it is about.
+        self._parts.append(CondPageBreak(30 * mm))
+        self.paragraph(text, "Heading2")
+
+    def space(self, millimetres: float) -> None:
+        self._parts.append(Spacer(1, millimetres * mm))
+
+    def summary(self, values: dict[str, str]) -> None:
+        table = Table([list(values), list(values.values())], repeatRows=1)
+        table.setStyle(_table_style())
+        self._parts.append(table)
+
+    def details(self, columns: dict[str, int], rows: Iterable[Iterable[str]]) -> None:
+        """Add a table with these headings and widths in millimetres, and rows of markup."""
+        table = _DetailTable(
+            [list(columns), *([Paragraph(cell, self._cell) for cell in row] for row in rows)],
             repeatRows=1,
-            colWidths=[width * mm for width in (17, 36, 12, 24, 24, 35, 86, 34)],
+            colWidths=[width * mm for width in columns.values()],
         )
-        issue_table.setStyle(_table_style())
-        story.append(issue_table)
+        table.setStyle(_table_style())
+        self._parts.append(table)
+
+    def build(self, title: str) -> bytes:
+        output = BytesIO()
+        document = SimpleDocTemplate(
+            output,
+            pagesize=landscape(A4),
+            leftMargin=PDF_MARGIN,
+            rightMargin=PDF_MARGIN,
+            topMargin=PDF_MARGIN,
+            bottomMargin=PDF_MARGIN,
+            title=title,
+            author="Electrical Asset Validator",
+            # A page names the font it starts with even when no text is set in it.
+            initialFontName=REGULAR.fontName,
+            # Keep the time of the export out of the identifier of the file.
+            invariant=1,
+        )
+        if not self.text.complete:
+            # Under the title and the line that says what the report is about.
+            self._parts.insert(2, Paragraph(PDF_REPLACEMENT_NOTE, self._styles["BodyText"]))
+        document.build(self._parts, canvasmaker=partial(_ReportCanvas, run=self._run))
+        return output.getvalue()
+
+
+def build_pdf_report(validation: ValidationRun) -> bytes:
+    report = _PdfReport(validation)
+    text = report.text
+    report.paragraph("Electrical Asset Validation Report", "Title")
+    report.paragraph(
+        f"Source: {text(validation.filename)} &nbsp;&nbsp; Validation ID: {escape(validation.id)}"
+    )
+    report.space(5)
+    report.summary(
+        {
+            "Quality score": f"{validation.quality_score:.1f}",
+            "Rows": str(validation.total_rows),
+            "Valid rows": str(validation.valid_rows),
+            "Errors": str(validation.error_count),
+            "Warnings": str(validation.warning_count),
+            "Information": str(validation.info_count),
+        }
+    )
+    report.space(6)
+
+    report.paragraph("Findings", "Heading2")
+    report.paragraph(PDF_TRUNCATION_NOTE)
+    report.space(2)
+    if validation.issues:
+        report.details(
+            {
+                "Severity": 17,
+                "Rule": 36,
+                "Row": 12,
+                "Asset tag": 24,
+                "Field": 24,
+                "Value": 35,
+                "Message": 86,
+                "Suggestion": 34,
+            },
+            (
+                [
+                    text(issue.severity),
+                    text(issue.rule),
+                    text(issue.row_number),
+                    text(issue.asset_tag),
+                    text(issue.field),
+                    text.exact(_shown(issue)),
+                    text(issue.message),
+                    text(issue.suggestion),
+                ]
+                for issue in validation.issues
+            ),
+        )
     else:
-        story.append(Paragraph("No issues were found.", styles["BodyText"]))
+        report.paragraph("No issues were found.")
+    return report.build(f"Validation report {validation.id}")
 
-    if not pdf_text.complete:
-        story.insert(after_source, Paragraph(PDF_REPLACEMENT_NOTE, styles["BodyText"]))
 
-    document.build(story, canvasmaker=partial(_ReportCanvas, validation=validation))
-    return output.getvalue()
+def build_comparison_excel_report(comparison: ComparisonRun) -> bytes:
+    changes = [
+        [asset["asset_tag"], change["field"], change["before"], change["after"]]
+        for asset in comparison.changed
+        for change in asset["changes"]
+    ]
+    assets = ["asset_tag", "row"]
+    return _workbook(
+        [
+            ("Comparison ID", comparison.id),
+            ("Before file", comparison.before_filename),
+            ("After file", comparison.after_filename),
+            ("Created at", _utc_isoformat(comparison.created_at)),
+            ("Added", comparison.added_count),
+            ("Removed", comparison.removed_count),
+            ("Changed", comparison.changed_count),
+            ("Unchanged", comparison.unchanged_count),
+            ("Changed fields", len(changes)),
+            ("Software version", comparison.software_version or VERSION_NOT_RECORDED),
+        ],
+        [
+            ("Changed", ["asset_tag", "field", "before", "after"], changes),
+            ("Added", assets, ([asset[key] for key in assets] for asset in comparison.added)),
+            ("Removed", assets, ([asset[key] for key in assets] for asset in comparison.removed)),
+        ],
+    )
+
+
+def _in_common(one: str, other: str) -> int:
+    """Count the characters with which both texts start."""
+    pairs = enumerate(zip(one, other, strict=False))
+    return next((at for at, (a, b) in pairs if a != b), min(len(one), len(other)))
+
+
+def _both_shown(before: Any, after: Any) -> list[str]:
+    """Return both values of a change as a PDF shows them, so that they look different.
+
+    What is invisible is written as its escape. When the values are too long and
+    differ only where a cut would hide it, they start shortly before that place.
+    """
+    values = [
+        _Remark(EMPTY) if value is None else visible(str(value)) for value in (before, after)
+    ]
+    if max(map(len, values)) > MAX_PDF_TEXT_CHARACTERS:
+        start = _in_common(*values) - PDF_COMMON_CHARACTERS
+        if start + 2 * PDF_COMMON_CHARACTERS > MAX_PDF_TEXT_CHARACTERS:
+            return ["…" + value[start:] for value in values]
+    return values
+
+
+def build_comparison_pdf_report(comparison: ComparisonRun) -> bytes:
+    report = _PdfReport(comparison)
+    text = report.text
+    report.paragraph("Electrical Asset Comparison Report", "Title")
+    report.paragraph(
+        f"Before: {text(comparison.before_filename)} &nbsp;&nbsp; "
+        f"After: {text(comparison.after_filename)} &nbsp;&nbsp; "
+        f"Comparison ID: {escape(comparison.id)}"
+    )
+    report.space(5)
+    report.summary(
+        {
+            "Added": str(comparison.added_count),
+            "Removed": str(comparison.removed_count),
+            "Changed": str(comparison.changed_count),
+            "Unchanged": str(comparison.unchanged_count),
+        }
+    )
+    report.space(6)
+
+    report.heading("Changed assets")
+    if comparison.changed:
+        report.paragraph(PDF_TRUNCATION_NOTE)
+        report.space(2)
+        report.details(
+            {"Asset tag": 40, "Field": 28, "Before": 100, "After": 100},
+            (
+                [
+                    text(asset["asset_tag"]),
+                    text(change["field"]),
+                    *map(text.exact, _both_shown(change["before"], change["after"])),
+                ]
+                for asset in comparison.changed
+                for change in asset["changes"]
+            ),
+        )
+    else:
+        report.paragraph("No asset changed.")
+    for change, revision, assets in (
+        ("added", "after", comparison.added),
+        ("removed", "before", comparison.removed),
+    ):
+        report.heading(f"{change.capitalize()} assets")
+        if assets:
+            report.details(
+                {"Asset tag": 40, f"Row in the {revision} file": 228},
+                ([text(asset["asset_tag"]), text(asset["row"])] for asset in assets),
+            )
+        else:
+            report.paragraph(f"No asset was {change}.")
+    return report.build(f"Comparison report {comparison.id}")
 
 
 def _table_style() -> TableStyle:
