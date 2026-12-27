@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Excel report of a large register no longer takes minutes. Its time grew with the
+  square of the rows, and now it grows in proportion: on one laptop, 50,000 rows went from
+  442 seconds to 9. (#101)
+- The history no longer reads the stored register of every run that it lists, which could
+  take more memory than a small server has. Only the Excel report reads it. (#101)
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
