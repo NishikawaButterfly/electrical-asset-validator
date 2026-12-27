@@ -41,7 +41,7 @@ The manual uses these words consistently. So does the software.
 | **Rule** | The named check that produced a finding, such as `DUPLICATE_ASSET_TAG`. Chapter [9](09-rule-reference.md) documents every one. |
 | **Severity** | `error`, `warning`, or `info`. Chapter [8](08-errors-and-warnings.md). |
 | **Validation** | One run over one file. Gets an identifier, is stored, and can be reopened and exported. |
-| **Comparison** | One run over two files. Gets an identifier and is stored, but cannot be exported. |
+| **Comparison** | One run over two files. Gets an identifier, is stored, and can be reopened and exported. |
 | **Panel asset** | A row whose `asset_type` contains `panel`, `switchboard`, or `distribution board`. Several rules treat these differently — see chapter [9](09-rule-reference.md). |
 
 ## What it does not do

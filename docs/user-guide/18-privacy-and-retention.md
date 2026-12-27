@@ -18,8 +18,9 @@ A validation stores, on the server, for as long as the deployment keeps it:
 - The score, the counts, the timestamp, and the version of the software.
 - The **source column headers** of your file.
 
-A comparison stores both filenames, the counts, and the added, removed, and
-changed details, including the before and after values of every changed field.
+A comparison stores both filenames, the counts, the timestamp, the version of the
+software, and the added, removed, and changed details, including the before and
+after values of every changed field.
 
 A column mapping is stored when you save it under a name: the name, the headers of
 your file that it maps, their fields, and when it was made and last saved. No run

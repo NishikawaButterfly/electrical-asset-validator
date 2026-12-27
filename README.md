@@ -376,7 +376,10 @@ All application routes are versioned below `/api/v1`.
 | `GET` | `/validations/{id}/report.xlsx` | Download an XLSX validation report |
 | `GET` | `/validations/{id}/report.pdf` | Download a PDF validation report |
 | `POST` | `/comparisons` | Compare `before_file` and `after_file` uploads |
+| `GET` | `/comparisons` | List comparison runs |
 | `GET` | `/comparisons/{id}` | Retrieve one comparison result |
+| `GET` | `/comparisons/{id}/report.xlsx` | Download an XLSX comparison report |
+| `GET` | `/comparisons/{id}/report.pdf` | Download a PDF comparison report |
 | `POST` | `/inspections` | Report an upload's headers and their canonical matches (`file`) |
 | `GET` | `/mappings` | List the saved column mappings |
 | `POST` | `/mappings` | Save a column mapping under a name (JSON) |

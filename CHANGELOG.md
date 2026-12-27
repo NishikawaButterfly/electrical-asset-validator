@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A comparison has a PDF and an Excel report, on the page and in the API. Both
+  name the version that made it, which is stored with it from now on: at its next
+  start the server adds a column for it to the database. (#29)
+- The history of the page lists comparisons next to validations, under **Recent
+  runs**, and opens either. The API lists them at `GET /comparisons`. (#29)
+
+### Changed
+
+- A comparison shows a character that cannot be seen, such as a no-break space, as
+  its escape, and keeps repeated spaces. Both values of such a change looked the
+  same on the page. (#29)
+
 ### Fixed
 
 - The Excel report of a large register no longer takes minutes. Its time grew with the

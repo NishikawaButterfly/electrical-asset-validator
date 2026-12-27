@@ -61,8 +61,10 @@ sequenceDiagram
 A comparison follows the same boundary but sends `before_file` and
 `after_file`, with a column mapping for each file when its headers need one. The
 service verifies the canonical schema and stable identity requirements before
-matching rows by `asset_tag` and computing field-level differences. Run full
-validation separately when a revision contains blocking data-quality failures.
+matching rows by `asset_tag` and computing field-level differences. The result is
+stored with the version of the software that made it, and has the same two report
+formats as a validation. Run full validation separately when a revision contains
+blocking data-quality failures.
 
 ## Component boundaries
 

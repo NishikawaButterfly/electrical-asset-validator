@@ -1,41 +1,41 @@
-# 16. Validation history
+# 16. Run history
 
 [← The Excel report](15-xlsx-report.md) · [Manual index](README.md) · [Next: Authentication →](17-authentication.md)
 
-## Recent validations
+## Recent runs
 
-At the bottom of the page, headed **Recent validations**. One entry per
-validation, newest first, each showing:
+At the bottom of the page, headed **Recent runs**. One entry per validation or
+comparison, newest first. Each shows when it ran, in your local time zone, and:
 
-- the source filename;
-- when it ran, in your local time zone;
-- the quality score in a coloured pill;
-- the finding count.
+- for a validation, the source filename, the quality score in a coloured pill, and
+  the finding count;
+- for a comparison, both filenames, the word **Comparison**, and how many assets
+  differ, which is the added, removed, and changed ones together.
 
 ```
-many-pages.csv            14 Aug 2026, 17:14    40.8   150 issues
-invalid-register.csv      14 Aug 2026, 17:13    58.2    12 issues
-register-as-received.csv  14 Aug 2026, 17:13     100     0 issues
+revision-a.csv → revision-b.csv   27 Dec 2026, 01:56   Comparison   6 assets differ
+revision-a.csv                    27 Dec 2026, 01:56          100   0 issues
+invalid-register.csv              27 Dec 2026, 01:56         58.2   12 issues
 ```
 
-Before your first run it reads **No validations yet — Completed runs will appear
-here.**
+Before your first run it reads **No runs yet — Completed runs will appear here.**
 
 ## Reopening a run
 
 Click an entry. The full result loads exactly as it was: the same score, the same
 counts, the same finding list, and both download buttons. Reopening
 `invalid-register.csv` from the list restored all 12 findings, starting with the
-same `VALUE_OUT_OF_RANGE` on row 12.
+same `VALUE_OUT_OF_RANGE` on row 12. A comparison opens the same way, with its
+counts, its changes, and its download buttons.
 
-This is how you get a report for a validation you ran earlier and did not export
-at the time. Nothing expires within a session, and the reports are generated from
-the stored result, so a report downloaded a week later is identical to one
-downloaded at the time — as long as the run still exists
+This is how you get a report for a run that you did not export at the time.
+Nothing expires within a session, and the reports are generated from the stored
+result, so a report downloaded a week later is identical to one downloaded at the
+time — as long as the run still exists
 (chapter [18](18-privacy-and-retention.md)).
 
-Reopening replaces whatever is currently on screen, including a comparison
-result. Reopening the run you are already looking at is harmless.
+Reopening replaces whatever is currently on screen. Reopening the run you are
+already looking at is harmless.
 
 ## What history is scoped to
 
@@ -56,10 +56,6 @@ has passed. Chapter [20](20-troubleshooting.md) works through them.
 
 ## What history does not hold
 
-- **No comparisons.** The list is validations only. A comparison is stored and
-  can be fetched by its identifier, but the page never shows you that identifier,
-  so from the browser a comparison is unrecoverable once you navigate away. Copy
-  anything you need from a comparison before leaving the page.
 - **No search or filter.** No box, no date range, no filter by score or
   filename. Validate the same file five times and you get five identical-looking
   entries distinguishable only by their timestamps.
@@ -86,6 +82,10 @@ those:
 curl --cookie jar.txt http://localhost:8000/api/v1/validations/<id>
 ```
 
+`/api/v1/comparisons` does the same for comparisons: it returns the id, both
+filenames, the timestamp, the software version, and the four counts, but not what
+changed. `/api/v1/comparisons/<id>` returns that too.
+
 Paging is by `limit` and `offset`:
 
 ```bash
@@ -94,8 +94,9 @@ curl --cookie jar.txt "http://localhost:8000/api/v1/validations?limit=10&offset=
 
 `limit` must be between 1 and 200; anything outside that is rejected with HTTP
 422, so `limit=0` and `limit=500` both fail rather than being clamped. The
-default is 50 — which means **the web page shows at most your 50 most recent
-runs**, with no way to reach older ones from the browser.
+default is 50. The web page asks for 50 of each kind and **shows the 50 most
+recent runs of the two together**, with no way to reach older ones from the
+browser.
 
 An identifier that does not exist, or belongs to another session, answers the
 same way:

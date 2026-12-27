@@ -128,6 +128,31 @@ The summary table is the same, and the findings table is replaced by one line:
 `revision-a.csv` produces a two-paragraph, one-page PDF — which is exactly the
 document you want to attach to a handover when the register is clean.
 
+## The report of a comparison
+
+A comparison has a PDF of its own (chapter
+[12](12-comparing-revisions.md#taking-a-comparison-away)). The paper, the last
+line of each page, the truncation and the scripts are the same as above. It has,
+top to bottom:
+
+1. **The title** — `Electrical Asset Comparison Report`.
+2. **One identification line** with both filenames and the comparison ID.
+3. **The summary table**: Added, Removed, Changed, and Unchanged.
+4. **Changed assets**, with the columns Asset tag, Field, Before, and After. There
+   is one row for each field, so an asset with three changed fields takes three.
+5. **Added assets** and **Removed assets**, each with the tag and its row in the
+   file that has it.
+
+A part with nothing to list says so: `No asset changed.`, `No asset was added.`,
+`No asset was removed.` Values read as they do on the page
+(chapter [13](13-added-removed-modified.md)): a blank cell is `Empty`, and a
+character that you could not see is written as its escape. Two long values that
+only differ further on than the 500 characters are shown from shortly before the
+difference, after a `…`.
+
+Over the API it is at `/api/v1/comparisons/<id>/report.pdf`, and the file is
+named `comparison-<id>.pdf`.
+
 ## What is not in it
 
 Read this list before you rely on the PDF as evidence.
@@ -136,8 +161,6 @@ Read this list before you rely on the PDF as evidence.
   rule rejected, such as `-230`, and not the rest of the row. To see the register,
   use the Excel report's Data sheet.
 - **No signature, approval, or sign-off block.**
-- **Nothing about a comparison.** Comparisons have no export at all
-  (chapter [12](12-comparing-revisions.md)).
 
 ## When to use the PDF rather than the Excel report
 
