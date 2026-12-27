@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from functools import partial
 from io import BytesIO
@@ -8,6 +9,7 @@ from typing import Any, cast
 from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
+from openpyxl.cell import Cell, WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
@@ -58,26 +60,32 @@ def _utc_isoformat(value: datetime) -> str:
     return _utc(value).isoformat().replace("+00:00", "Z")
 
 
-def _append_excel_row(sheet: Worksheet, values: list[Any] | tuple[Any, ...]) -> int:
-    """Append a row and return its number."""
-    row_values = [
-        NOT_IN_A_WORKBOOK.sub(lambda found: escaped(found[0]), value)
-        if isinstance(value, str)
-        else value
-        for value in values
-    ]
-    sheet.append(row_values)
-    row_number = sheet.max_row
-    for column_number, value in enumerate(row_values, start=1):
-        if not isinstance(value, str) or not value.startswith(("=", "+", "-", "@")):
-            continue
-        cell = sheet.cell(row=row_number, column=column_number)
+def _text_cell(sheet: Worksheet, text: str) -> Cell:
+    """Return a cell that shows this text, whatever it starts with."""
+    text = NOT_IN_A_WORKBOOK.sub(lambda found: escaped(found[0]), text)
+    cell = WriteOnlyCell(sheet, value=text)
+    if text.startswith(("=", "+", "-", "@")):
         # Preserve the exact source text while forcing Excel to display it as a
         # literal. Prefixing an apostrophe would exceed Excel's 32,767-character
         # cell limit for the longest accepted value and silently lose data.
         cell.data_type = "s"
         cell.quotePrefix = True
-    return row_number
+    return cell
+
+
+def _remark_cell(sheet: Worksheet, remark: str) -> Cell:
+    """Return a cell with something that the report says, and not the register."""
+    cell = _text_cell(sheet, remark)
+    cell.font = REMARK_FONT
+    return cell
+
+
+def _append_excel_row(sheet: Worksheet, values: Iterable[Any]) -> None:
+    # Each cell is ready before it goes in. Looking for the row afterwards, with
+    # sheet.max_row, goes through every cell of the sheet each time.
+    sheet.append(
+        [_text_cell(sheet, value) if isinstance(value, str) else value for value in values]
+    )
 
 
 def _style_sheet(sheet: Worksheet) -> None:
@@ -123,10 +131,12 @@ def build_excel_report(validation: ValidationRun) -> bytes:
 
     issues = workbook.create_sheet("Issues")
     # The value is last, so that the other columns stay where they were.
-    columns = ["severity", "rule", "row", "asset_tag", "field", "message", "suggestion", "value"]
-    _append_excel_row(issues, columns)
+    _append_excel_row(
+        issues,
+        ["severity", "rule", "row", "asset_tag", "field", "message", "suggestion", "value"],
+    )
     for issue in validation.issues:
-        row_number = _append_excel_row(
+        _append_excel_row(
             issues,
             [
                 issue.severity,
@@ -136,11 +146,11 @@ def build_excel_report(validation: ValidationRun) -> bytes:
                 issue.field,
                 issue.message,
                 issue.suggestion,
-                missing_value(issue.rule) if issue.value is None else issue.value,
+                _remark_cell(issues, missing_value(issue.rule))
+                if issue.value is None
+                else issue.value,
             ],
         )
-        if issue.value is None:
-            issues.cell(row=row_number, column=len(columns)).font = REMARK_FONT
     _style_sheet(issues)
 
     data = workbook.create_sheet("Data")

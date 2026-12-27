@@ -54,7 +54,9 @@ class ValidationRun(Base):
     error_count: Mapped[int] = mapped_column(Integer)
     warning_count: Mapped[int] = mapped_column(Integer)
     info_count: Mapped[int] = mapped_column(Integer)
-    records: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    # The whole register, which can take many megabytes. It is read from the
+    # database only for what uses it, which is the Excel report.
+    records: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, deferred=True)
     source_columns: Mapped[list[str]] = mapped_column(JSON, default=list)
 
     issues: Mapped[list[ValidationIssue]] = relationship(
