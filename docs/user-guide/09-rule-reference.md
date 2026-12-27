@@ -36,6 +36,7 @@ how the value is shown. The examples below leave it out.
 | 19 | [`SUPPLY_LOOP`](#19-supply_loop) | error / warning | Supply |
 | 20 | [`FINDING_LIMIT_REACHED`](#20-finding_limit_reached) | warning | The result |
 | 21 | [`TYPO_CHECK_INCOMPLETE`](#21-typo_check_incomplete) | info | The result |
+| 22 | [`UNNAMED_PANEL_TYPE`](#22-unnamed_panel_type) | info | The result |
 
 ---
 
@@ -435,8 +436,8 @@ Two exemptions are already built in, so you do not need to invent values for
 them: rows whose `asset_type` contains `panel`, `switchboard`, or
 `distribution board`, and rows whose `status` is `decommissioned`. If your boards
 are typed something else — `MCC`, `DB`, `switchgear` — they are not recognised as
-panels and will each collect this warning; see chapter
-[3](03-preparing-a-register.md).
+panels and will each collect this warning, until you name those types as panel
+types; see chapter [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right).
 
 ---
 
@@ -507,10 +508,13 @@ Either way somebody should look.
 
 **How to fix.** First check whether it is a naming-convention artefact rather
 than a fault. The software recognises a panel only by the words `panel`,
-`switchboard`, `distribution board`, or `distribution_board` in `asset_type`. If
-your boards are typed `MCC` or `DB`, every load will produce this warning and the
-data is fine — adjust `asset_type`, or accept the warnings knowingly. If the
-reference really does point at a motor, correct it.
+`switchboard`, `distribution board`, or `distribution_board` in `asset_type`, and
+by the panel types that the register names for itself. If your boards are typed
+`MCC` or `DB`, every load will produce this warning and the data is fine — name
+those types in `panel_types` (chapter
+[3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)).
+[`UNNAMED_PANEL_TYPE`](#22-unnamed_panel_type) lists them. If the reference
+really does point at a motor, correct it.
 
 ---
 
@@ -673,6 +677,42 @@ score does not change.
 **How to fix.** Validate the register in parts, by building or by board: each part
 has the whole limit to itself. A name longer than 128 characters is usually a note
 in the wrong column. See chapter [19](19-limits.md).
+
+---
+
+## 22. `UNNAMED_PANEL_TYPE`
+
+**Severity:** info · **Field:** `asset_type` · **Row:** none
+
+Reported once for a register in which rows name as their panel a row that is not
+a panel asset. It names each `asset_type` of such rows, in the order in which the
+register first has it, with the number of those rows and the number of rows that
+name them. A row that names itself is not counted, and neither is a named row
+whose `asset_type` is blank. The value is the list of
+types. The finding names the first ten types and counts the rest, and shows the
+first 64 characters of a longer one.
+
+```
+Other rows name as their panel rows of a type that is not a panel type: 'DB' (6 rows, named by 17 rows).
+Other rows name as their panel rows of a type that is not a panel type: 'DB' (4 rows, named by 13 rows); 'mcc' (1 row, named by 3 rows).
+suggestion: If these are panels, send their types in panel_types and validate again. If they are not, correct panel_tag in the rows that name them.
+```
+
+**Why it matters.** A register that types its boards `DB` gets an
+[`INVALID_PANEL_REFERENCE`](#15-invalid_panel_reference) on each load and a
+[`MISSING_PANEL_REFERENCE`](#12-missing_panel_reference) and a
+[`MISSING_CIRCUIT_REFERENCE`](#13-missing_circuit_reference) on each board. They
+have one cause, and this finding states it. The warnings stay: the software does
+not decide by itself that another family of equipment is a panel. A single load
+that names a motor as its panel gets this finding too, with `motor` in it.
+
+**The score.** The finding is information. The score counts errors and warnings
+(chapter [7](07-quality-score.md)), so this finding does not lower it.
+
+**How to fix.** If the types are your boards, send them as `panel_types` with the
+validation (chapter
+[3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)). If they are
+not, correct `panel_tag` in the rows that name them.
 
 ---
 

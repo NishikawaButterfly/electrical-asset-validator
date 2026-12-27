@@ -89,9 +89,28 @@ That means:
   boards `MCC` will have every load report `Referenced asset 'PNL-MCC-01' is not
   classified as a panel.`
 
-If your naming convention does not contain one of those four words, either add
-it to `asset_type` before uploading, or accept a warning on every load. There is
-no setting for this.
+If your naming convention does not contain one of those four words, name your
+own panel types with the validation. Over the API they go in the form field
+`panel_types`, a JSON array, next to `mapping`:
+
+```bash
+curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
+  -F "file=@register.csv;type=text/csv" \
+  -F 'panel_types=["MCC","DB"]' \
+  http://localhost:8000/api/v1/validations
+```
+
+A named type is compared with the whole of `asset_type`, not looked for inside
+it. Case, repeated spaces and the difference between a space, a hyphen and an
+underscore are ignored, so `Dist Board` also names `dist-board`. `DB` does not
+name `DB feeder`. The four built-in words keep working as before. A saved
+mapping can keep the panel types of its register
+(chapter [5](05-column-mapping.md#mapping-over-the-api)), and the reports state
+which ones a run was judged with.
+
+Without them the warnings stay, and one
+[`UNNAMED_PANEL_TYPE`](09-rule-reference.md#22-unnamed_panel_type) finding names
+the types that explain them. The page has no field for panel types yet.
 
 Panel assets are exempt from needing a `panel_tag` and `circuit_ref` of their
 own, which is why a top-level switchboard with both cells empty produces no

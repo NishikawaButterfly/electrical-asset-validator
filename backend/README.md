@@ -78,7 +78,8 @@ requests and unrecognized multipart fields.
 
 - `GET /api/v1/health`
 - `GET /api/v1/config`
-- `POST /api/v1/validations` with multipart field `file`
+- `POST /api/v1/validations` with multipart field `file`, and optionally
+  `mapping` and `panel_types`
 - `GET /api/v1/validations`
 - `GET /api/v1/validations/{id}`
 - `GET /api/v1/validations/{id}/report.xlsx`

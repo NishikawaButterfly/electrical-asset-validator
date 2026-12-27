@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from functools import partial
 from io import BytesIO
@@ -47,6 +47,7 @@ PDF_MARGIN = 12 * mm
 # reportlab keeps this distance between the margin and the text.
 PDF_PADDING = 6
 VERSION_NOT_RECORDED = "not recorded"
+PANEL_TYPES_LABEL = "Panel types named"
 # What a comparison shows for a blank cell, on the page too.
 EMPTY = "Empty"
 # How much of what two long values have in common is shown before they differ.
@@ -140,6 +141,16 @@ def _shown(issue: ValidationIssue) -> str:
     return _Remark(missing_value(issue.rule)) if issue.value is None else issue.value
 
 
+def _panel_types(validation: ValidationRun, shown: Callable[[str], str] = str) -> str:
+    """Return the panel types that the register named for itself, as the reports state them.
+
+    `shown` prepares one type for the report, so that a long list loses none.
+    """
+    if validation.panel_types is None:
+        return "not recorded"
+    return ", ".join(shown(one) for one in validation.panel_types) or "none"
+
+
 def build_excel_report(validation: ValidationRun) -> bytes:
     return _workbook(
         [
@@ -156,6 +167,7 @@ def build_excel_report(validation: ValidationRun) -> bytes:
             ("Warnings", validation.warning_count),
             ("Information", validation.info_count),
             ("Software version", validation.software_version or VERSION_NOT_RECORDED),
+            (PANEL_TYPES_LABEL, _panel_types(validation)),
         ],
         [
             (
@@ -339,6 +351,7 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
     report.paragraph(
         f"Source: {text(validation.filename)} &nbsp;&nbsp; Validation ID: {escape(validation.id)}"
     )
+    report.paragraph(f"{PANEL_TYPES_LABEL}: {_panel_types(validation, text)}")
     report.space(5)
     report.summary(
         {

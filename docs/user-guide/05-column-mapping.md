@@ -211,6 +211,7 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
   "id": "172a802e-322c-40fc-952e-7be300df89c4",
   "name": "Block C",
   "mapping": {"Tag": "asset_tag", "Panel": "panel_tag", "Voltage (V)": "voltage_v", "Power (kW)": "power_kw"},
+  "panel_types": [],
   "created_at": "2026-12-26T20:05:00.183035Z",
   "updated_at": "2026-12-26T20:05:00.183035Z"
 }
@@ -230,6 +231,16 @@ curl --fail-with-body --cookie jar.txt \
   http://localhost:8000/api/v1/validations
 ```
 
+A saved mapping can also keep the panel types of its register
+(chapter [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)). Add
+`"panel_types": ["MCC", "DB"]` to the body. The answer and the list give them
+back, each once and without the space around it, and the form field
+`panel_types` of an upload takes them as they are. A validation has that form
+field with or without a mapping. A comparison does not run the rules, so it
+takes no panel types. The page neither sends nor shows them yet. Replacing a
+mapping without `panel_types`, as the page does, keeps the ones that it has; an
+empty array takes them away.
+
 An upload uses a saved mapping in no other way: it takes no name. A mapping that
 an upload would refuse is refused when you save it, for the reasons in the table
 above. The other refusals:
@@ -239,6 +250,12 @@ above. The other refusals:
 | A name that you already use | HTTP 409, `A mapping named 'Block C' is already saved.` Add `"replace": true` to save over it. |
 | A 51st mapping | HTTP 422, `No more than 50 mappings can be saved. Delete one first.` |
 | A mapping without a column | HTTP 422, `A saved mapping must map at least one column.` |
+| Panel types that are not a JSON array of texts | HTTP 422, `panel_types must be a JSON array of texts.` |
+| A panel type that is blank or longer than 64 characters | HTTP 422, `Each panel type must have 1 to 64 characters.` |
+| A panel type with a control character that is not white space. A tab or a line break counts as a space | HTTP 422, `A panel type cannot contain a control character.` |
+| Panel types that are not valid Unicode text | HTTP 422, `panel_types must be valid Unicode text.` |
+| A panel type with a character that cannot be printed, such as a zero-width space or a byte-order mark | HTTP 422, `A panel type cannot contain a character that cannot be printed, such as a zero-width space.` |
+| A 21st panel type | HTTP 422, `No more than 20 panel types can be named.` |
 
 `DELETE /api/v1/mappings/<id>` deletes one and answers 204. An identifier that
 does not exist, or that is somebody else's, gives 404

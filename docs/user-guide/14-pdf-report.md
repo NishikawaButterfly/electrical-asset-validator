@@ -31,7 +31,11 @@ Landscape A4. Top to bottom:
 2. **One identification line** — `Source: invalid-register.csv    Validation ID:
    0a0b7205-fa0b-44be-b575-9bcb44fb51af`. When the report has characters that
    it cannot show, a note about them follows
-   ([Which scripts it shows](#which-scripts-it-shows)).
+   ([Which scripts it shows](#which-scripts-it-shows)). The next line names the
+   panel types that the register named for itself (chapter
+   [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)):
+   `Panel types named: MCC, DB`, or `none`, or `not recorded` for a run made
+   before they were stored.
 3. **The summary table**, six columns across:
 
    | Quality score | Rows | Valid rows | Errors | Warnings | Information |

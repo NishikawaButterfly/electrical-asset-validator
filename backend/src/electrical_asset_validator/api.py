@@ -77,7 +77,7 @@ from .services.saved_mapping import (
     check_saved_columns,
     name_key,
 )
-from .services.validation import validate_dataset
+from .services.validation import check_panel_types, parse_panel_types, validate_dataset
 
 router = APIRouter()
 
@@ -109,6 +109,15 @@ def _column_mapping(mapping: str | None) -> dict[str, str] | None:
         return None
     try:
         return parse_column_mapping(mapping)
+    except MappingError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _panel_types(panel_types: str | None) -> list[str]:
+    if panel_types is None:
+        return []
+    try:
+        return parse_panel_types(panel_types)
     except MappingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -164,6 +173,7 @@ def _validation_response(
         created_at=_utc_datetime(validation.created_at),
         software_version=validation.software_version,
         quality_score=validation.quality_score,
+        panel_types=validation.panel_types,
         metrics=_metrics(validation),
         issues=[
             IssueResponse(
@@ -240,6 +250,7 @@ def _saved_mapping_response(saved: SavedMapping) -> SavedMappingResponse:
         id=saved.id,
         name=saved.name,
         mapping=saved.columns,
+        panel_types=saved.panel_types or [],
         created_at=_utc_datetime(saved.created_at),
         updated_at=_utc_datetime(saved.updated_at),
     )
@@ -324,16 +335,18 @@ def get_config(request: Request) -> ConfigResponse:
     status_code=201,
     tags=["validations"],
 )
-def create_validation(
+def create_validation(  # noqa: PLR0913, PLR0917 -- every parameter is a FastAPI injection point
     request: Request,
     file: UploadFile = File(...),
     mapping: str | None = Form(default=None),
+    panel_types: str | None = Form(default=None),
     session: Session = Depends(get_session),
     scope_key: str = Depends(get_scope_key),
 ) -> ValidationResponse:
     settings = _settings(request)
     content = _read_upload(file, settings)
     column_mapping = _column_mapping(mapping)
+    named_panel_types = _panel_types(panel_types)
     try:
         dataset = parse_dataset(file.filename or "", content, column_mapping)
     except MappingError as exc:
@@ -341,7 +354,7 @@ def create_validation(
     except DatasetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    outcome = validate_dataset(dataset)
+    outcome = validate_dataset(dataset, named_panel_types)
     validation = ValidationRun(
         session_token=scope_key,
         filename=_safe_filename(file.filename, "upload"),
@@ -357,6 +370,7 @@ def create_validation(
         info_count=outcome.info_count,
         records=outcome.records,
         source_columns=dataset.source_columns,
+        panel_types=named_panel_types,
     )
     validation.issues = [
         ValidationIssue(
@@ -674,6 +688,8 @@ def save_mapping(
     try:
         name = check_name(body.name)
         columns = check_saved_columns(body.mapping)
+        # None keeps the panel types of a mapping that is replaced.
+        panel_types = None if body.panel_types is None else check_panel_types(body.panel_types)
     except MappingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -701,6 +717,8 @@ def save_mapping(
         )
     saved.name = name
     saved.columns = columns
+    if panel_types is not None:
+        saved.panel_types = panel_types
     saved.updated_at = now
     try:
         session.commit()

@@ -111,6 +111,7 @@ The response is HTTP 201 and the complete result:
   "created_at": "2026-08-14T15:10:31.402816Z",
   "software_version": "0.3.0",
   "quality_score": 58.2,
+  "panel_types": [],
   "metrics": {
     "total_rows": 17,
     "valid_rows": 12,
@@ -142,6 +143,11 @@ them to your local time zone, and also shows the time of the run in UTC.
 
 `software_version` is the version that made the run. It is `null` for a run made
 before the version was stored; the page and the reports then say `not recorded`.
+
+`panel_types` holds the panel types that the register named for itself (chapter
+[3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)). It is `[]`
+when none was sent; the reports then say `none`. It is `null` for a run made
+before they were stored; the reports then say `not recorded`.
 
 ## Validating several files
 

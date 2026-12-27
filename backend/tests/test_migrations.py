@@ -187,6 +187,28 @@ async def test_the_version_that_made_an_earlier_comparison_is_not_recorded(
     assert ("Software version", "not recorded") in list(sheet.values)
 
 
+async def test_the_panel_types_of_an_earlier_run_are_not_recorded(
+    tmp_path: Path, clean_csv: bytes
+) -> None:
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.2.0")
+    async with started(path) as client:
+        client.cookies.set("eav_session", OWNER)
+        [earlier] = (await client.get("/api/v1/validations")).json()
+        detail = (await client.get(f"/api/v1/validations/{earlier['id']}")).json()
+        pdf = await client.get(detail["download_urls"]["pdf"])
+        xlsx = await client.get(detail["download_urls"]["excel"])
+        upload = {"file": ("assets.csv", clean_csv, "text/csv")}
+        made = await client.post("/api/v1/validations", files=upload)
+
+    assert "panel_types" in detail
+    assert detail["panel_types"] is None
+    assert made.json()["panel_types"] == []
+    assert "Panel types named: not recorded" in read_pdf(pdf.content).blocks
+    sheet = load_workbook(BytesIO(xlsx.content))["Summary"]
+    assert ("Panel types named", "not recorded") in list(sheet.values)
+
+
 async def test_the_value_of_an_earlier_finding_is_not_recorded(tmp_path: Path) -> None:
     path = tmp_path / "earlier.db"
     make_database(path, "0.2.0")
@@ -215,6 +237,7 @@ async def test_a_database_without_saved_mappings_gets_them_and_keeps_its_rows(
     # What came after revision 0004 is taken away by hand, because no revision has a way down.
     execute(path, "DROP TABLE saved_mappings")
     execute(path, "ALTER TABLE comparison_runs DROP COLUMN software_version")
+    execute(path, "ALTER TABLE validation_runs DROP COLUMN panel_types")
     execute(path, "UPDATE alembic_version SET version_num = '0004'")
     earlier = columns(path)
     before = stored(path, earlier)

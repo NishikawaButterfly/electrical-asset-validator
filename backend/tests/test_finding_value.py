@@ -91,6 +91,12 @@ CASES: list[tuple[str, bytes, list[str | None]]] = [
     ("INVALID_PANEL_REFERENCE", register({"panel_tag": "mtr 001"}), ["MTR-001"]),
     ("SUPPLY_LOOP", register({"panel_tag": "mtr 001"}), ["mtr 001"]),
     ("PANEL_LOCATION_MISMATCH", register({"location": "Yard", "panel_tag": "pnl a"}), ["PNL-A"]),
+    # The type word of the row that another row names as its panel.
+    (
+        "UNNAMED_PANEL_TYPE",
+        register({"asset_type": "Motor  starter"}, {"asset_tag": "FAN-1", "panel_tag": "mtr 001"}),
+        ["Motor starter"],
+    ),
     ("TYPO_CHECK_INCOMPLETE", rooms(*["R" * 140] * 2, "R" * 139 + "S"), [None]),
     ("FINDING_LIMIT_REACHED", rooms(*["  Hall   1"] * 10_001), [None]),
 ]

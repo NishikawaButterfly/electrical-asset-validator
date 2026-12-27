@@ -390,6 +390,11 @@ form field: a JSON object of source headers to canonical fields. On a
 comparison it applies to both files. When their headers differ, send
 `before_mapping` and `after_mapping` instead.
 
+`POST /validations` also accepts an optional `panel_types` form field: a JSON
+array of the asset types that are panels in this register, next to the four
+built-in words. `POST /mappings` keeps one with a saved mapping. See the
+[manual](docs/user-guide/03-preparing-a-register.md#getting-the-panel-hierarchy-right).
+
 `POST /mappings` takes `{"name": "...", "mapping": {...}}` and refuses a mapping
 that an upload would refuse. A name that is taken, in upper or lower case, answers
 409 unless the request has `"replace": true`. To use a saved mapping, send its
