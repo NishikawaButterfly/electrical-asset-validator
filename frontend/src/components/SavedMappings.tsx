@@ -16,6 +16,7 @@ import {
   type MappingFile,
   type MappingSelections,
 } from "../utils/mapping";
+import { refusedPanelTypes } from "../utils/panelTypes";
 
 interface SavedMappingsProps {
   files: MappingFile[];
@@ -24,6 +25,10 @@ interface SavedMappingsProps {
   /** Who shares the saved mappings and how long the server keeps them. */
   note: string;
   onApply: (selections: MappingSelections) => void;
+  /** The panel types of the field, where the tab has one. */
+  panelTypes?: string[];
+  onApplyPanelTypes?: (types: string[]) => void;
+  onPanelTypesRefused?: (message: string) => void;
   children: ReactNode;
 }
 
@@ -76,6 +81,9 @@ export function SavedMappings({
   disabled,
   note,
   onApply,
+  panelTypes,
+  onApplyPanelTypes,
+  onPanelTypesRefused,
   children,
 }: SavedMappingsProps) {
   const [items, setItems] = useState<SavedMapping[]>([]);
@@ -150,7 +158,15 @@ export function SavedMappings({
     const applied = applySaved(files, selections, chosen);
     setChosenId(chosen.id);
     onApply(applied.selections);
-    say("choose", applied.report);
+    // A mapping without panel types leaves the field as it is.
+    const types = onApplyPanelTypes ? (chosen.panel_types ?? []) : [];
+    if (types.length > 0) onApplyPanelTypes?.(types);
+    say(
+      "choose",
+      types.length > 0
+        ? `${applied.report} Panel types: ${types.join("; ")}.`
+        : applied.report,
+    );
   };
 
   const handleDelete = () =>
@@ -178,7 +194,12 @@ export function SavedMappings({
       if (replace) nameRef.current?.focus();
       if (!toSave) return say("save", "Map a column first.");
       try {
-        const saved = await api.saveMapping(name, toSave.mapping, replace);
+        const saved = await api.saveMapping(
+          name,
+          toSave.mapping,
+          replace,
+          panelTypes,
+        );
         // A late answer to the first request would not have this mapping.
         firstListRef.current?.abort();
         // The server may have deleted others since the page listed them.
@@ -197,6 +218,10 @@ export function SavedMappings({
         setName("");
         say("save", `Saved “${saved.name}”.`);
       } catch (error) {
+        if (onPanelTypesRefused && refusedPanelTypes(error)) {
+          onPanelTypesRefused(error.message);
+          return say("save", "Not saved. See the field for panel types.");
+        }
         say("save", getErrorMessage(error));
         if (!replace && error instanceof ApiError && error.status === 409) {
           setQuestion("save");

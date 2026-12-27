@@ -1,5 +1,6 @@
 import type { RunSummary } from "../types/api";
 import { formatDate, formatQualityScore } from "../utils/format";
+import { describePanelTypes } from "../utils/panelTypes";
 import { Icon } from "./Icons";
 
 interface RecentRunsProps {
@@ -112,6 +113,9 @@ export function RecentRuns({
                     {describeFiles(run)}
                   </strong>
                   <small>{formatDate(run.created_at)}</small>
+                  {run.kind === "validation" && (
+                    <small>{describePanelTypes(run.panel_types)}</small>
+                  )}
                 </span>
               </span>
               <span className="recent-item__meta">

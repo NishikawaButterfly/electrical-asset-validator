@@ -692,7 +692,8 @@ main {
 }
 
 .saved-mapping select,
-.saved-mapping input {
+.saved-mapping input,
+.saved-mapping textarea {
   height: 36px;
   min-width: 0;
   flex: 1 1 170px;
@@ -705,7 +706,8 @@ main {
 }
 
 .saved-mapping select:focus,
-.saved-mapping input:focus {
+.saved-mapping input:focus,
+.saved-mapping textarea:focus {
   border-color: #80b7a5;
   outline: 3px solid rgb(9 135 100 / 9%);
 }
@@ -719,6 +721,24 @@ main {
 
 .saved-mapping__status {
   color: var(--ink);
+}
+
+.saved-mapping textarea {
+  height: auto;
+  padding: 7px 11px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.panel-types__error {
+  color: var(--red);
+}
+
+.panel-type-action {
+  display: block;
+  margin-top: 8px;
+  white-space: normal;
 }
 
 .saved-mapping__status:empty {
@@ -1472,11 +1492,13 @@ td code {
   min-width: 220px;
   max-width: 360px;
   color: #354c5c;
+  overflow-wrap: anywhere;
 }
 
 .suggestion-cell {
   min-width: 205px;
   max-width: 320px;
+  overflow-wrap: anywhere;
 }
 
 .table-footer {

@@ -14,6 +14,9 @@ interface ColumnMappingPanelProps {
   savedNote: string;
   onSelect: (key: string, field: string) => void;
   onApply: (selections: MappingSelections) => void;
+  panelTypes?: string[];
+  onApplyPanelTypes?: (types: string[]) => void;
+  onPanelTypesRefused?: (message: string) => void;
 }
 
 interface MappingRow {
@@ -79,6 +82,9 @@ export function ColumnMappingPanel({
   savedNote,
   onSelect,
   onApply,
+  panelTypes,
+  onApplyPanelTypes,
+  onPanelTypesRefused,
 }: ColumnMappingPanelProps) {
   const rows = buildRows(files);
 
@@ -93,6 +99,9 @@ export function ColumnMappingPanel({
         files={files}
         note={savedNote}
         onApply={onApply}
+        onApplyPanelTypes={onApplyPanelTypes}
+        onPanelTypesRefused={onPanelTypesRefused}
+        panelTypes={panelTypes}
         selections={selections}
       >
         {rows.length > 0 && (

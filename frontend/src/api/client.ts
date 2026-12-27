@@ -135,11 +135,15 @@ export const api = {
   createValidation(
     file: File,
     mapping?: ColumnMapping,
+    panelTypes: string[] = [],
     signal?: AbortSignal,
   ): Promise<ValidationResult> {
     const body = new FormData();
     body.append("file", file);
     appendMapping(body, "mapping", mapping);
+    if (panelTypes.length > 0) {
+      body.append("panel_types", JSON.stringify(panelTypes));
+    }
 
     return requestJson<ValidationResult>("/validations", {
       method: "POST",
@@ -201,11 +205,13 @@ export const api = {
     name: string,
     mapping: ColumnMapping,
     replace: boolean,
+    // Left out, a mapping that is replaced keeps the panel types it has.
+    panelTypes?: string[],
   ): Promise<SavedMapping> {
     return requestJson<SavedMapping>("/mappings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, mapping, replace }),
+      body: JSON.stringify({ name, mapping, replace, panel_types: panelTypes }),
     });
   },
 

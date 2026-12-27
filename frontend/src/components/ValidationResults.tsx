@@ -5,6 +5,7 @@ import {
   formatDate,
   formatQualityScore,
 } from "../utils/format";
+import { describePanelTypes } from "../utils/panelTypes";
 import { IssueTable } from "./IssueTable";
 import { MetricCard } from "./MetricCard";
 import {
@@ -13,8 +14,20 @@ import {
   type ReportDownload,
 } from "./ReportActions";
 
+/** The run of the same file before a panel type was named from its finding. */
+export interface RunBefore {
+  type: string;
+  qualityScore: number;
+  issueCount: number;
+}
+
 interface ValidationResultsProps extends ReportDownload {
   result: ValidationResult;
+  before?: RunBefore | null;
+  /** The panel types that the field already has. */
+  namedPanelTypes?: string[];
+  /** Given while the file of the result can be validated again. */
+  onNamePanelType?: (type: string) => void;
 }
 
 function scoreTone(score: number): string {
@@ -29,6 +42,9 @@ export function ValidationResults({
   downloading,
   downloadError,
   onDownload,
+  before = null,
+  namedPanelTypes = [],
+  onNamePanelType,
 }: ValidationResultsProps) {
   const score = formatQualityScore(result.quality_score);
   const visualScore = clampQualityScore(result.quality_score);
@@ -46,6 +62,15 @@ export function ValidationResults({
             <h2 id="validation-results-title">{result.filename}</h2>
             <p>Completed {formatDate(result.created_at)}</p>
             <p>{describeRun(result)}</p>
+            <p>{describePanelTypes(result.panel_types)}</p>
+            {before && (
+              <p>
+                Before {before.type} was named: quality score{" "}
+                {formatQualityScore(before.qualityScore)} out of 100 with{" "}
+                {before.issueCount.toLocaleString()}{" "}
+                {before.issueCount === 1 ? "issue" : "issues"}.
+              </p>
+            )}
           </div>
           <ReportActions downloading={downloading} onDownload={onDownload} />
         </div>
@@ -111,6 +136,8 @@ export function ValidationResults({
         issueCount={result.metrics.issue_count}
         issues={result.issues}
         issuesTruncated={result.metrics.issues_truncated}
+        namedPanelTypes={namedPanelTypes}
+        onNamePanelType={onNamePanelType}
       />
     </div>
   );

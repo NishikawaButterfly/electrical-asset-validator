@@ -10,6 +10,7 @@ from difflib import get_close_matches
 from math import isfinite
 from typing import Any, Literal
 
+from .finding_value import visible
 from .ingest import CANONICAL_COLUMNS, Dataset, MappingError, normalize_header
 from .spelling import SpellingCheck, index_repeated_values, wording
 
@@ -746,7 +747,7 @@ def _add_reference_findings(
             if not is_blank(record.get("asset_type")):
                 first.setdefault(normalize_category(record["asset_type"]), position)
         used = sorted(panel_types.used, key=first.__getitem__)
-        _add_unnamed_panel_type_finding([panel_types.used[one] for one in used], findings)
+        _add_unnamed_panel_type_findings([panel_types.used[one] for one in used], findings)
     return circuit_rows
 
 
@@ -754,45 +755,65 @@ def _rows(count: int) -> str:
     return f"{count} row" if count == 1 else f"{count} rows"
 
 
-def _add_unnamed_panel_type_finding(used: list[_UsedAsPanel], findings: FindingCollector) -> None:
-    """Say once which types explain the references to rows that are no panels.
+def _add_unnamed_panel_type_findings(used: list[_UsedAsPanel], findings: FindingCollector) -> None:
+    """Say for each type which rows explain the references to rows that are no panels.
 
-    The finding is information, which the score does not count. Each reference
+    The findings are information, which the score does not count. Each reference
     keeps its own warning: whether such a type is a panel is for the register
     to say.
     """
-    # A longer type cannot be named, and a cell can hold 32,767 characters.
-    words = [
-        one.word
-        if len(one.word) <= MAX_PANEL_TYPE_CHARACTERS
-        else one.word[:MAX_PANEL_TYPE_CHARACTERS] + "…"
-        for one in used[:MAX_UNNAMED_TYPES_SHOWN]
-    ]
-    parts = [
-        f"'{word}' ({_rows(len(one.tags))}, named by {_rows(one.references)})"
-        for word, one in zip(words, used, strict=False)
-    ]
-    if len(used) > MAX_UNNAMED_TYPES_SHOWN:
-        parts.append(f"{len(used) - MAX_UNNAMED_TYPES_SHOWN:,} more")
-    listed = "; ".join(parts)
-    findings.append_notice(
-        Finding(
-            severity="info",
-            rule="UNNAMED_PANEL_TYPE",
-            row=None,
-            asset_tag=None,
-            field="asset_type",
-            message=(
-                "Other rows name as their panel rows of a type that is not a panel type: "
-                f"{listed}."
-            ),
-            suggestion=(
-                "If these are panels, send their types in panel_types and validate again. "
+    start = "Other rows name as their panel rows of "
+    for one in used[:MAX_UNNAMED_TYPES_SHOWN]:
+        counts = f"{_rows(len(one.tags))}, named by {_rows(one.references)}"
+        try:
+            check_panel_types([one.word])
+        except MappingError as refusal:
+            # A cell can hold 32,767 characters.
+            cut = one.word[:MAX_PANEL_TYPE_CHARACTERS]
+            shown = visible(cut) + ("…" if cut != one.word else "")
+            message = (
+                f"{start}a type that cannot be named in panel_types: "
+                f"'{shown}' ({counts}). {refusal}"
+            )
+            suggestion = (
+                "If these are panels, correct their type in the register. "
                 "If they are not, correct panel_tag in the rows that name them."
-            ),
-            value=", ".join(words),
+            )
+            value = None
+        else:
+            message = f"{start}this type, which is not a panel type: {counts}."
+            suggestion = (
+                "If these are panels, send this type in panel_types and validate again. "
+                "If they are not, correct panel_tag in the rows that name them."
+            )
+            value = one.word
+        findings.append_notice(
+            Finding(
+                severity="info",
+                rule="UNNAMED_PANEL_TYPE",
+                row=None,
+                asset_tag=None,
+                field="asset_type",
+                message=message,
+                suggestion=suggestion,
+                value=value,
+            )
         )
-    )
+    if len(used) > MAX_UNNAMED_TYPES_SHOWN:
+        findings.append_notice(
+            Finding(
+                severity="info",
+                rule="UNNAMED_PANEL_TYPE",
+                row=None,
+                asset_tag=None,
+                field="asset_type",
+                message=(
+                    f"{start}more types that are not panel types. "
+                    f"Types without a finding: {len(used) - MAX_UNNAMED_TYPES_SHOWN:,}."
+                ),
+                suggestion="Name or correct the types that have a finding and validate again.",
+            )
+        )
 
 
 def _add_duplicate_circuit_findings(

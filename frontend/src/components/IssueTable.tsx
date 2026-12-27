@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import type { IssueSeverity, ValidationIssue } from "../types/api";
+import { panelTypeKey, unnamedPanelType } from "../utils/panelTypes";
 import { Icon } from "./Icons";
 
 const PAGE_SIZE = 15;
 type SeverityFilter = "all" | IssueSeverity;
-// The findings of these rules are about a value that is missing or about the
-// whole file. The backend has the same list in services/finding_value.py.
+// A finding of these rules can be without a value: it is about a value that is
+// missing, about the whole file, or about a panel type that cannot be named.
+// The backend has the same list in services/finding_value.py.
 const RULES_WITHOUT_VALUE = new Set([
   "MISSING_COLUMN",
   "REQUIRED_FIELD",
   "MISSING_PANEL_REFERENCE",
   "MISSING_CIRCUIT_REFERENCE",
+  "UNNAMED_PANEL_TYPE",
   "TYPO_CHECK_INCOMPLETE",
   "FINDING_LIMIT_REACHED",
 ]);
@@ -19,6 +22,8 @@ interface IssueTableProps {
   issueCount: number;
   issues: ValidationIssue[];
   issuesTruncated: boolean;
+  namedPanelTypes?: string[];
+  onNamePanelType?: (type: string) => void;
 }
 
 function includesSearch(issue: ValidationIssue, search: string): boolean {
@@ -54,7 +59,15 @@ export function IssueTable({
   issueCount,
   issues,
   issuesTruncated,
+  namedPanelTypes = [],
+  onNamePanelType,
 }: IssueTableProps) {
+  const named = new Set(namedPanelTypes.map(panelTypeKey));
+  // The type of a finding that can be named and that the field does not have.
+  const nameable = (issue: ValidationIssue) => {
+    const type = onNamePanelType ? unnamedPanelType(issue) : null;
+    return type !== null && !named.has(panelTypeKey(type)) ? type : null;
+  };
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState<SeverityFilter>("all");
   const [page, setPage] = useState(1);
@@ -149,7 +162,9 @@ export function IssueTable({
                 </tr>
               </thead>
               <tbody>
-                {visibleIssues.map((issue) => (
+                {visibleIssues.map((issue) => {
+                  const type = nameable(issue);
+                  return (
                   <tr key={issue.id}>
                     <td>
                       <span
@@ -179,9 +194,19 @@ export function IssueTable({
                     <td className="message-cell">{issue.message}</td>
                     <td className="suggestion-cell">
                       {issue.suggestion ?? "—"}
+                      {type !== null && (
+                        <button
+                          className="button button--secondary button--small panel-type-action"
+                          onClick={() => onNamePanelType?.(type)}
+                          type="button"
+                        >
+                          Name {type} as a panel type and validate again
+                        </button>
+                      )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

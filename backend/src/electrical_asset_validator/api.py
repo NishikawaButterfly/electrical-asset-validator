@@ -113,13 +113,22 @@ def _column_mapping(mapping: str | None) -> dict[str, str] | None:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+class PanelTypesRefused(HTTPException):
+    """A 422 about the panel types of a request, whose answer names that field."""
+
+    field = "panel_types"
+
+    def __init__(self, refusal: MappingError) -> None:
+        super().__init__(status_code=422, detail=str(refusal))
+
+
 def _panel_types(panel_types: str | None) -> list[str]:
     if panel_types is None:
         return []
     try:
         return parse_panel_types(panel_types)
     except MappingError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise PanelTypesRefused(exc) from exc
 
 
 def _parse_revision(
@@ -205,6 +214,7 @@ def _history_item(validation: ValidationRun) -> ValidationHistoryItem:
         created_at=_utc_datetime(validation.created_at),
         software_version=validation.software_version,
         quality_score=validation.quality_score,
+        panel_types=validation.panel_types,
         metrics=_metrics(validation),
     )
 
@@ -688,10 +698,13 @@ def save_mapping(
     try:
         name = check_name(body.name)
         columns = check_saved_columns(body.mapping)
+    except MappingError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
         # None keeps the panel types of a mapping that is replaced.
         panel_types = None if body.panel_types is None else check_panel_types(body.panel_types)
     except MappingError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise PanelTypesRefused(exc) from exc
 
     now = utc_now()
     owned = SavedMapping.session_token == scope_key
