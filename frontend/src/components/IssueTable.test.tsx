@@ -62,6 +62,19 @@ describe("IssueTable", () => {
     expect(cell.querySelector("em")).not.toBeNull();
   });
 
+  it("breaks a word of a message or a suggestion that is wider than its column", () => {
+    // A finding can quote 64 characters of a cell without a space.
+    const word = "T".repeat(64);
+    const issue = { ...issues[1], message: `'${word}…' cannot be named.`, suggestion: word };
+    render(<IssueTable issueCount={1} issues={[issue]} issuesTruncated={false} />);
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    const cells = screen.getAllByRole("cell");
+
+    for (const column of ["Message", "Suggestion"]) {
+      expect(getComputedStyle(cells[headers.indexOf(column)]).overflowWrap).toBe("anywhere");
+    }
+  });
+
   it("does not mark a value that reads like its absence", () => {
     const cell = showValue("INVALID_NUMBER", "not recorded");
 

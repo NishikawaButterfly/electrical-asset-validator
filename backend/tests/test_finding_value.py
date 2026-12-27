@@ -97,6 +97,12 @@ CASES: list[tuple[str, bytes, list[str | None]]] = [
         register({"asset_type": "Motor  starter"}, {"asset_tag": "FAN-1", "panel_tag": "mtr 001"}),
         ["Motor starter"],
     ),
+    # A type that is too long to be named.
+    (
+        "UNNAMED_PANEL_TYPE",
+        register({"asset_type": "M" * 65}, {"asset_tag": "FAN-1", "panel_tag": "mtr 001"}),
+        [None],
+    ),
     ("TYPO_CHECK_INCOMPLETE", rooms(*["R" * 140] * 2, "R" * 139 + "S"), [None]),
     ("FINDING_LIMIT_REACHED", rooms(*["  Hall   1"] * 10_001), [None]),
 ]
@@ -195,6 +201,27 @@ async def test_the_api_and_both_reports_show_the_value(client: AsyncClient) -> N
     assert pdf[pdf.index("Value") - 1 : pdf.index("Value") + 2] == ["Field", "Value", "Message"]
     assert pdf[pdf.index("-230") - 1] == "voltage_v"
     assert pdf[pdf.index("no value") - 1] == "circuit_ref"
+
+
+@pytest.mark.anyio
+async def test_both_reports_show_each_unnamed_type_or_that_it_has_no_value(
+    client: AsyncClient,
+) -> None:
+    content = register(
+        {"asset_type": "Board, main"},
+        {"asset_tag": "MTR-002", "asset_type": "M" * 65, "circuit_ref": "C-02"},
+        {"asset_tag": "FAN-1", "panel_tag": "MTR-001", "circuit_ref": "C-03"},
+        {"asset_tag": "FAN-2", "panel_tag": "MTR-002", "circuit_ref": "C-04"},
+    )
+
+    run = await upload(client, content)
+
+    unnamed = [issue for issue in run["issues"] if issue["rule"] == "UNNAMED_PANEL_TYPE"]
+    assert [issue["value"] for issue in unnamed] == ["Board, main", None]
+    sheet, pdf = await reports(client, run)
+    assert [cell.value for cell in value_cells(sheet)][-2:] == ["Board, main", "no value"]
+    assert pdf[pdf.index("Board, main") - 1] == "asset_type"
+    assert pdf[pdf.index("no value") - 1] == "asset_type"
 
 
 @pytest.mark.anyio
