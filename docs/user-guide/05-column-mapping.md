@@ -128,6 +128,30 @@ mappings.
 Where a deployment deletes runs after a time, it deletes a mapping that long after
 it was last saved, and the panel says so. On the public demo that is 30 minutes.
 
+## Naming the panel types of a register
+
+Once a file is selected in the **Validate file** tab, the field **Panel types of
+this register** is under it, below the mapping panel when there is one. Enter the
+asset types that are panels in this register, one on each line, for example
+`MCC` and under it `DB`. The page sends them with the validation, and chapter
+[3](03-preparing-a-register.md#getting-the-panel-hierarchy-right) says how they
+are compared. A type that contains `panel`, `switchboard`, `distribution board`
+or `distribution_board` is a panel without being named, and the text under the
+field says so.
+
+- Selecting another file empties the field.
+- **Save mapping** saves the types of the field with the column choices, and
+  none when the field is empty. **Apply mapping** fills the field with the types
+  of the saved mapping, and leaves it as it is when the mapping has none.
+- A register whose headers all match has no mapping panel, so the page cannot
+  save its types.
+- When the server refuses the types, for example one of more than 64 characters,
+  its sentence appears under the field and the field takes the focus.
+- A line of the field is one type, so a type can contain a comma. A type has no
+  line break: the server reads one that is sent inside a type as a space.
+- The **Compare revisions** tab has no such field, because a comparison takes no
+  panel types.
+
 ## What the mapping changes
 
 The same file, same data, same rules:
@@ -237,9 +261,11 @@ A saved mapping can also keep the panel types of its register
 back, each once and without the space around it, and the form field
 `panel_types` of an upload takes them as they are. A validation has that form
 field with or without a mapping. A comparison does not run the rules, so it
-takes no panel types. The page neither sends nor shows them yet. Replacing a
-mapping without `panel_types`, as the page does, keeps the ones that it has; an
-empty array takes them away.
+takes no panel types. Replacing a mapping without `panel_types` keeps the ones
+that it has; an empty array takes them away. The **Validate file** tab of the
+page sends the types of its
+[field](#naming-the-panel-types-of-a-register), an empty array when the field is
+empty. The **Compare revisions** tab sends none.
 
 An upload uses a saved mapping in no other way: it takes no name. A mapping that
 an upload would refuse is refused when you save it, for the reasons in the table
@@ -256,6 +282,14 @@ above. The other refusals:
 | Panel types that are not valid Unicode text | HTTP 422, `panel_types must be valid Unicode text.` |
 | A panel type with a character that cannot be printed, such as a zero-width space or a byte-order mark | HTTP 422, `A panel type cannot contain a character that cannot be printed, such as a zero-width space.` |
 | A 21st panel type | HTTP 422, `No more than 20 panel types can be named.` |
+
+A refusal of the panel types, of a saved mapping or of a validation, names the
+field beside the sentence, so that a client can tell it from the other refusals
+without reading the sentence:
+
+```json
+{"detail": "No more than 20 panel types can be named.", "field": "panel_types"}
+```
 
 `DELETE /api/v1/mappings/<id>` deletes one and answers 204. An identifier that
 does not exist, or that is somebody else's, gives 404

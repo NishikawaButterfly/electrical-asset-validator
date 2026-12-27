@@ -93,9 +93,9 @@ mapping did not take.
 `TYPO_CHECK_INCOMPLETE` is about the tool, not your data: it says how many values
 `POSSIBLE_TYPO` did not get to. See chapter [19](19-limits.md).
 
-`UNNAMED_PANEL_TYPE` appears once, next to warnings about panel references. It
-names the asset types of the rows that other rows name as their panel, when those
-types are not panel types. See chapter
+`UNNAMED_PANEL_TYPE` appears next to warnings about panel references, once for
+each asset type of the rows that other rows name as their panel, when that type
+is not a panel type. See chapter
 [9](09-rule-reference.md#22-unnamed_panel_type).
 
 ## What no severity tells you

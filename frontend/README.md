@@ -30,7 +30,8 @@ npm run build
 
 ## API integration
 
-- `POST /api/v1/validations` with multipart field `file`
+- `POST /api/v1/validations` with multipart field `file`, and `panel_types` when
+  the field for panel types names any
 - `GET /api/v1/validations`
 - `GET /api/v1/validations/{id}`
 - `POST /api/v1/comparisons` with `before_file` and `after_file`, and

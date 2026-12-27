@@ -163,8 +163,9 @@ Two different causes, distinguished by the message:
 - `Referenced asset 'X' is not classified as a panel.` — the board is in the
   file but its `asset_type` does not contain `panel`, `switchboard`, or
   `distribution board`. A register that types its boards `MCC` or `DB` produces
-  this on every load. One `UNNAMED_PANEL_TYPE` finding then names those types.
-  Send them as `panel_types` with the validation: chapter
+  this on every load. An `UNNAMED_PANEL_TYPE` finding then names each of those types.
+  Name them in the field **Panel types of this register**, or send them as
+  `panel_types` with the validation: chapter
   [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right).
 
 ### Every load reports an unknown panel

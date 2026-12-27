@@ -30,7 +30,8 @@ without opening the file: `-230` for a voltage, `in service` for a status.
   number in an XLSX file is shown as the workbook stores it, without the format
   of its cell.
 - **`no value`** in grey means that there is nothing to show: the cell is empty,
-  the column is missing, or the finding is a notice about the whole file.
+  the column is missing, the finding is a notice about the whole file, or it is
+  an `UNNAMED_PANEL_TYPE` finding without a type that can be named.
 - **A duplicate or a link between rows shows what ties them,** in the form in
   which the software compares it. Two rows tagged `FAN-004` and `fan 004` both
   show `FAN-004`; a circuit used twice shows the circuit. When a load is in
@@ -147,6 +148,25 @@ and the badge changes from `12 total` to `10,000 shown`. Chapter
 5. Export the Excel workbook to do the actual editing
    (chapter [15](15-xlsx-report.md)) — its Issues sheet has the same findings
    plus filters, and can be sorted by row.
+
+## Naming a panel type from its finding
+
+An [`UNNAMED_PANEL_TYPE`](09-rule-reference.md#22-unnamed_panel_type) finding
+whose value is a type has a button in the Suggestion column: **Name DB as a
+panel type and validate again**. The button adds that type to the field
+**Panel types of this register** (chapter
+[5](05-column-mapping.md#naming-the-panel-types-of-a-register)) and validates
+the selected file again. The new result says what the one before it was:
+
+> Before DB was named: quality score 61.2 out of 100 with 32 issues.
+
+Both runs are in **Recent runs**, each with its panel types. A type of a finding
+reaches the field through its button and in no other way.
+
+Two kinds of finding of the rule have no button: one whose type the field
+already has, and one without a value (chapter
+[9](09-rule-reference.md#22-unnamed_panel_type)). A run that was reopened from
+**Recent runs** has no buttons, because the page does not have its file.
 
 ## What the table does not do
 
