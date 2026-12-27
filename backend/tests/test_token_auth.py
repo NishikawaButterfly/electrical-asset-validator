@@ -97,8 +97,14 @@ async def test_requests_without_a_token_are_rejected(tmp_path: Path, clean_csv: 
 
         # Authentication is checked before any lookup, so an unauthenticated
         # probe cannot distinguish existing ids from missing ones.
-        probe = await anonymous.get("/api/v1/validations/any-id")
-        assert probe.status_code == 401
+        for path in (
+            "validations/any-id",
+            "comparisons",
+            "comparisons/any-id",
+            "comparisons/any-id/report.xlsx",
+            "comparisons/any-id/report.pdf",
+        ):
+            assert (await anonymous.get(f"/api/v1/{path}")).status_code == 401, path
 
 
 async def test_wrong_or_malformed_credentials_are_rejected(tmp_path: Path) -> None:
@@ -169,15 +175,21 @@ async def test_tokens_cannot_see_each_others_runs(tmp_path: Path, clean_csv: byt
             )
         ).status_code == 200
 
-        foreign_history = await bob.get("/api/v1/validations", headers=_bearer(TOKEN_BETA))
-        assert foreign_history.status_code == 200
-        assert foreign_history.json() == []
+        own_comparisons = await alice.get("/api/v1/comparisons", headers=_bearer(TOKEN_ALPHA))
+        assert [item["id"] for item in own_comparisons.json()] == [comparison_id]
+
+        for kind in ("validations", "comparisons"):
+            foreign_history = await bob.get(f"/api/v1/{kind}", headers=_bearer(TOKEN_BETA))
+            assert foreign_history.status_code == 200
+            assert foreign_history.json() == []
 
         for path in (
             f"/api/v1/validations/{validation_id}",
             f"/api/v1/validations/{validation_id}/report.xlsx",
             f"/api/v1/validations/{validation_id}/report.pdf",
             f"/api/v1/comparisons/{comparison_id}",
+            f"/api/v1/comparisons/{comparison_id}/report.xlsx",
+            f"/api/v1/comparisons/{comparison_id}/report.pdf",
         ):
             foreign = await bob.get(path, headers=_bearer(TOKEN_BETA))
             assert foreign.status_code == 404, path

@@ -89,11 +89,13 @@ async def test_foreign_comparison_returns_404(tmp_path: Path, clean_csv: bytes) 
         assert created.status_code == 201
         comparison_id = created.json()["id"]
 
-        own = await alice.get(f"/api/v1/comparisons/{comparison_id}")
-        assert own.status_code == 200
+        listed = [(await user.get("/api/v1/comparisons")).json() for user in (alice, bob)]
+        assert [[item["id"] for item in items] for items in listed] == [[comparison_id], []]
 
-        foreign = await bob.get(f"/api/v1/comparisons/{comparison_id}")
-        assert foreign.status_code == 404
+        for report in ("", "/report.xlsx", "/report.pdf"):
+            path = f"/api/v1/comparisons/{comparison_id}{report}"
+            assert (await alice.get(path)).status_code == 200, path
+            assert (await bob.get(path)).status_code == 404, path
 
 
 async def test_session_cookie_is_httponly(tmp_path: Path, clean_csv: bytes) -> None:
@@ -143,9 +145,10 @@ async def test_retention_sweep_deletes_expired_runs(
         future = utc_now() + timedelta(minutes=31)
         monkeypatch.setattr(retention, "utc_now", lambda: future)
 
-        history = await alice.get("/api/v1/validations")
-        assert history.status_code == 200
-        assert history.json() == []
+        for kind in ("validations", "comparisons"):
+            history = await alice.get(f"/api/v1/{kind}")
+            assert history.status_code == 200
+            assert history.json() == []
         assert (await alice.get(f"/api/v1/validations/{validation_id}")).status_code == 404
         assert (await alice.get(f"/api/v1/comparisons/{comparison_id}")).status_code == 404
 

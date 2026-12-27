@@ -161,6 +161,32 @@ async def test_the_version_that_made_an_earlier_run_is_not_recorded(
     assert summary["Software version"] == "not recorded"
 
 
+async def test_the_version_that_made_an_earlier_comparison_is_not_recorded(
+    tmp_path: Path, clean_csv: bytes
+) -> None:
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.2.0")
+    async with started(path) as client:
+        client.cookies.set("eav_session", OWNER)
+        [earlier] = (await client.get("/api/v1/comparisons")).json()
+        detail = (await client.get(f"/api/v1/comparisons/{earlier['id']}")).json()
+        pdf = await client.get(detail["download_urls"]["pdf"])
+        xlsx = await client.get(detail["download_urls"]["excel"])
+        upload = ("assets.csv", clean_csv, "text/csv")
+        revisions = {"before_file": upload, "after_file": upload}
+        await client.post("/api/v1/comparisons", files=revisions)
+        listed = (await client.get("/api/v1/comparisons")).json()
+
+    assert detail["software_version"] is None
+    assert [run["software_version"] for run in listed] == [__version__, None]
+    assert any(
+        block.endswith(" UTC, software version not recorded")
+        for block in read_pdf(pdf.content).blocks
+    )
+    sheet = load_workbook(BytesIO(xlsx.content))["Summary"]
+    assert ("Software version", "not recorded") in list(sheet.values)
+
+
 async def test_the_value_of_an_earlier_finding_is_not_recorded(tmp_path: Path) -> None:
     path = tmp_path / "earlier.db"
     make_database(path, "0.2.0")
@@ -186,19 +212,21 @@ async def test_a_database_without_saved_mappings_gets_them_and_keeps_its_rows(
     make_database(path, "0.2.0")
     async with started(path):
         pass
-    # What revision 0005 made is taken away by hand, because no revision has a way down.
+    # What came after revision 0004 is taken away by hand, because no revision has a way down.
     execute(path, "DROP TABLE saved_mappings")
+    execute(path, "ALTER TABLE comparison_runs DROP COLUMN software_version")
     execute(path, "UPDATE alembic_version SET version_num = '0004'")
-    before = stored(path, columns(path))
+    earlier = columns(path)
+    before = stored(path, earlier)
     assert [len(before[table]) for table in TABLES] == [1, 1, 1, 1]
 
     async with started(path) as client:
         client.cookies.set("eav_session", OWNER)
-        assert stored(path, columns(path)) == before
+        assert stored(path, earlier) == before
         body = {"name": "Block C", "mapping": {"Tag": "asset_tag"}}
         assert (await client.post("/api/v1/mappings", json=body)).status_code == 201
         assert len((await client.get("/api/v1/validations")).json()) == 1
-    assert stored(path, columns(path)) == before
+    assert stored(path, earlier) == before
     assert compared(path) == []
 
 
