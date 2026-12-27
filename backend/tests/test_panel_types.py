@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from importlib import import_module
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -13,6 +12,7 @@ import pytest
 from httpx import AsyncClient
 from openpyxl import load_workbook
 
+from electrical_asset_validator.services import validation as rules
 from electrical_asset_validator.services.ingest import (
     CANONICAL_COLUMNS,
     Dataset,
@@ -42,7 +42,6 @@ NEW_RULE = "UNNAMED_PANEL_TYPE"
 UNPRINTABLE = (
     "A panel type cannot contain a character that cannot be printed, such as a zero-width space."
 )
-rules: Any = import_module("electrical_asset_validator.services.validation")
 
 
 def retyped(word: str, *changes: tuple[str, str]) -> bytes:
@@ -169,6 +168,23 @@ def test_each_word_is_named_once_in_the_order_of_the_register() -> None:
     assert finding.message.endswith(
         ": 'DB' (4 rows, named by 13 rows); 'mcc' (1 row, named by 3 rows)."
     )
+
+
+def test_the_finding_stays_short_with_many_types_and_with_a_long_one() -> None:
+    panels = [
+        f"PNL-{n},Board {n},{'T' * 70 if n == 0 else f'kind {n}'},Hall,,,400,0,active"
+        for n in range(12)
+    ]
+    loads = [f"MTR-{n},Motor {n},motor,Hall,PNL-{n},C-{n},400,5,active" for n in range(12)]
+    content = "\n".join([",".join(CANONICAL_COLUMNS), *panels, *loads]).encode("utf-8")
+
+    outcome = rules.validate_dataset(parse_dataset("register.csv", content))
+
+    [finding] = [finding for finding in outcome.findings if finding.rule == NEW_RULE]
+    start = "Other rows name as their panel rows of a type that is not a panel type: "
+    assert finding.message.startswith(f"{start}'{'T' * 64}…' (1 row, named by 1 row); 'kind 1' (")
+    assert finding.message.endswith("; 'kind 9' (1 row, named by 1 row); 2 more.")
+    assert finding.value == ", ".join(["T" * 64 + "…", *[f"kind {n}" for n in range(1, 10)]])
 
 
 def test_a_row_that_names_itself_is_not_counted() -> None:
@@ -351,6 +367,20 @@ async def test_a_saved_mapping_keeps_panel_types_for_a_later_validation(
         },
     )
     assert (again.json()["quality_score"], again.json()["issues"]) == (100.0, [])
+
+
+@pytest.mark.anyio
+async def test_replacing_a_saved_mapping_keeps_its_panel_types_unless_it_sends_them(
+    client: AsyncClient,
+) -> None:
+    body = {"name": "Block C", "mapping": json.loads(MAPPING), "replace": True}
+    await client.post("/api/v1/mappings", json={**body, "panel_types": ["DB"]})
+
+    kept = await client.post("/api/v1/mappings", json=body)
+    cleared = await client.post("/api/v1/mappings", json={**body, "panel_types": []})
+
+    assert (kept.status_code, kept.json()["panel_types"]) == (200, ["DB"])
+    assert (cleared.status_code, cleared.json()["panel_types"]) == (200, [])
 
 
 @pytest.mark.anyio

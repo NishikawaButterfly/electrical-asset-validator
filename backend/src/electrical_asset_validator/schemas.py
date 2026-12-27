@@ -53,6 +53,9 @@ class ValidationResponse(BaseModel):
     created_at: datetime
     software_version: str | None
     quality_score: float = Field(ge=0, le=100)
+    # The panel types that the register named for itself, or None for a run
+    # made before they were stored.
+    panel_types: list[str] | None = None
     metrics: ValidationMetrics
     issues: list[IssueResponse]
     download_urls: DownloadUrls
@@ -133,6 +136,10 @@ class SaveMappingRequest(BaseModel):
     mapping: Any = Field(
         json_schema_extra={"type": "object", "additionalProperties": {"type": "string"}}
     )
+    # Checked by services/validation.py, for the same reason.
+    panel_types: Any = Field(
+        default=None, json_schema_extra={"type": "array", "items": {"type": "string"}}
+    )
     replace: bool = False
 
 
@@ -140,5 +147,6 @@ class SavedMappingResponse(BaseModel):
     id: str
     name: str
     mapping: dict[str, str]
+    panel_types: list[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

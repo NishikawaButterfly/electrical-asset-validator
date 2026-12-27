@@ -237,6 +237,7 @@ async def test_a_database_without_saved_mappings_gets_them_and_keeps_its_rows(
     # What came after revision 0004 is taken away by hand, because no revision has a way down.
     execute(path, "DROP TABLE saved_mappings")
     execute(path, "ALTER TABLE comparison_runs DROP COLUMN software_version")
+    execute(path, "ALTER TABLE validation_runs DROP COLUMN panel_types")
     execute(path, "UPDATE alembic_version SET version_num = '0004'")
     earlier = columns(path)
     before = stored(path, earlier)

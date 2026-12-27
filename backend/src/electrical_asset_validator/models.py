@@ -58,6 +58,9 @@ class ValidationRun(Base):
     # database only for what uses it, which is the Excel report.
     records: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, deferred=True)
     source_columns: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # The panel types that the register named for itself, as they were sent.
+    # None for a run made before they were stored.
+    panel_types: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
     issues: Mapped[list[ValidationIssue]] = relationship(
         back_populates="validation",
@@ -157,5 +160,8 @@ class SavedMapping(Base):
     name_key: Mapped[str] = mapped_column(String(MAX_KEY_CHARACTERS))
     # The canonical field of each source header, with the headers as they were sent.
     columns: Mapped[dict[str, str]] = mapped_column(JSON)
+    # The panel types of the registers that the mapping is for. None for a
+    # mapping saved before they could be, which names none.
+    panel_types: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

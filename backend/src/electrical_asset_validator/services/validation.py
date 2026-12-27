@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import json
 import re
+import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from difflib import get_close_matches
 from math import isfinite
 from typing import Any, Literal
 
-from .ingest import CANONICAL_COLUMNS, Dataset, normalize_header
+from .ingest import CANONICAL_COLUMNS, Dataset, MappingError, normalize_header
 from .spelling import SpellingCheck, index_repeated_values, wording
 
 Severity = Literal["error", "warning", "info"]
@@ -36,6 +38,10 @@ PANEL_TYPE_MARKERS = (
     "distribution board",
     "distribution_board",
 )
+# The panel types that a register names for itself, next to the four above.
+MAX_PANEL_TYPES = 20
+MAX_PANEL_TYPE_CHARACTERS = 64
+MAX_UNNAMED_TYPES_SHOWN = 10
 MAX_ELECTRICAL_VALUE = 1_000_000
 MAX_ASSET_TAG_CHARACTERS = 128
 MAX_FINDINGS = 10_000
@@ -65,6 +71,7 @@ class FindingCollector(list[Finding]):
     def __init__(self) -> None:
         super().__init__()
         self._truncated = False
+        self._notices: list[Finding] = []
         self.total_count = 0
         self.error_count = 0
         self.warning_count = 0
@@ -94,8 +101,13 @@ class FindingCollector(list[Finding]):
     def append_notice(self, finding: Finding) -> None:
         """Append a finding about the run itself, which is returned even if details are cut."""
         if len(self) == MAX_FINDINGS - 1:
-            self.pop()
+            # The last detail makes room. An earlier notice stays.
+            for index in reversed(range(len(self))):
+                if not any(self[index] is notice for notice in self._notices):
+                    del self[index]
+                    break
             self._truncated = True
+        self._notices.append(finding)
         self.append(finding)
 
     @property
@@ -162,11 +174,78 @@ def normalize_category(value: Any) -> str:
     return compact_spaces(value).casefold().replace("-", "_").replace(" ", "_")
 
 
-def is_panel_asset(asset_type: Any) -> bool:
+def parse_panel_types(raw: str) -> list[str]:
+    """Return the panel types of a form field, which holds a JSON array, or refuse them."""
+    try:
+        parsed = json.loads(raw)
+    except (json.JSONDecodeError, RecursionError) as exc:
+        raise MappingError("panel_types must be a JSON array of texts.") from exc
+    return check_panel_types(parsed)
+
+
+def check_panel_types(parsed: object) -> list[str]:
+    """Return each panel type once, as it was sent but for its spaces, or refuse them.
+
+    Two spellings that normalize_category makes equal are one panel type. The
+    first one is kept.
+    """
+    if not isinstance(parsed, list) or not all(isinstance(word, str) for word in parsed):
+        raise MappingError("panel_types must be a JSON array of texts.")
+    if len(parsed) > MAX_PANEL_TYPES:
+        raise MappingError(f"No more than {MAX_PANEL_TYPES} panel types can be named.")
+    words: dict[str, str] = {}
+    for sent in parsed:
+        word = compact_spaces(sent)
+        if not 1 <= len(word) <= MAX_PANEL_TYPE_CHARACTERS:
+            raise MappingError(
+                f"Each panel type must have 1 to {MAX_PANEL_TYPE_CHARACTERS} characters."
+            )
+        categories = {unicodedata.category(character) for character in word}
+        # Cs is half of a surrogate pair, which is no text and cannot be stored.
+        if "Cs" in categories:
+            raise MappingError("panel_types must be valid Unicode text.")
+        if "Cc" in categories:
+            raise MappingError("A panel type cannot contain a control character.")
+        # Such a character is not seen in a report, and the type would match no cell
+        # that looks the same.
+        if not word.isprintable():
+            raise MappingError(
+                "A panel type cannot contain a character that cannot be printed, "
+                "such as a zero-width space."
+            )
+        words.setdefault(normalize_category(word), word)
+    return list(words.values())
+
+
+def is_panel_asset(asset_type: Any, named: Collection[str] = ()) -> bool:
+    """Say whether a type is a panel type.
+
+    It is one if it contains one of PANEL_TYPE_MARKERS, or if the whole of it
+    is in `named`, which holds panel types as normalize_category gives them.
+    """
     if is_blank(asset_type):
         return False
     normalized = compact_spaces(asset_type).casefold()
-    return any(marker in normalized for marker in PANEL_TYPE_MARKERS)
+    if any(marker in normalized for marker in PANEL_TYPE_MARKERS):
+        return True
+    return normalize_category(asset_type) in named
+
+
+@dataclass
+class _UsedAsPanel:
+    """The rows of one type that is no panel type, and the rows that name them as their panel."""
+
+    word: str
+    tags: set[str]
+    references: int = 0
+
+
+@dataclass(frozen=True)
+class _PanelTypes:
+    """The panel types that a register names, and the other types whose rows are used as panels."""
+
+    named: frozenset[str]
+    used: dict[str, _UsedAsPanel]
 
 
 def parse_number(value: Any) -> float | None:
@@ -512,11 +591,12 @@ def _add_duplicate_tag_findings(
 def _add_panel_findings(
     row_number: int,
     record: dict[str, Any],
-    asset_tag: str | None,
     records_by_tag: dict[str, dict[str, Any]],
     findings: FindingCollector,
+    panel_types: _PanelTypes,
 ) -> str:
     """Check one row's panel reference; return the normalized panel tag."""
+    asset_tag = _display_tag(record)
     panel_tag = record.get("panel_tag")
     normalized_panel = normalize_asset_tag(panel_tag)
     if not ASSET_TAG_PATTERN.fullmatch(str(panel_tag)):
@@ -548,7 +628,14 @@ def _add_panel_findings(
         )
         return normalized_panel
 
-    if not is_panel_asset(target.get("asset_type")):
+    target_type = target.get("asset_type")
+    if not is_panel_asset(target_type, panel_types.named):
+        if target is not record and not is_blank(target_type):
+            used = panel_types.used.setdefault(
+                normalize_category(target_type), _UsedAsPanel(compact_spaces(target_type), set())
+            )
+            used.tags.add(normalized_panel)
+            used.references += 1
         findings.append(
             Finding(
                 severity="warning",
@@ -587,14 +674,16 @@ def _add_reference_findings(
     dataset: Dataset,
     records_by_tag: dict[str, dict[str, Any]],
     findings: FindingCollector,
+    named: frozenset[str],
 ) -> dict[tuple[str, str], list[int]]:
     """Run the cross-reference rules; return rows indexed by panel and circuit."""
     circuit_rows: dict[tuple[str, str], list[int]] = defaultdict(list)
+    panel_types = _PanelTypes(named, {})
     for row_number, record in zip(dataset.row_numbers, dataset.records, strict=True):
         asset_tag = _display_tag(record)
         panel_tag = record.get("panel_tag")
         circuit_ref = record.get("circuit_ref")
-        panel_asset = is_panel_asset(record.get("asset_type"))
+        panel_asset = is_panel_asset(record.get("asset_type"), named)
         decommissioned = normalize_category(record.get("status")) == "decommissioned"
 
         if not panel_asset and not decommissioned:
@@ -624,7 +713,7 @@ def _add_reference_findings(
         normalized_panel: str | None = None
         if not is_blank(panel_tag):
             normalized_panel = _add_panel_findings(
-                row_number, record, asset_tag, records_by_tag, findings
+                row_number, record, records_by_tag, findings, panel_types
             )
 
         if not is_blank(circuit_ref):
@@ -650,7 +739,60 @@ def _add_reference_findings(
                 )
             if normalized_panel is not None and not decommissioned:
                 circuit_rows[(normalized_panel, normalized_circuit)].append(row_number)
+    if panel_types.used:
+        # In the order in which the register first has a row of each type.
+        first: dict[str, int] = {}
+        for position, record in enumerate(dataset.records):
+            if not is_blank(record.get("asset_type")):
+                first.setdefault(normalize_category(record["asset_type"]), position)
+        used = sorted(panel_types.used, key=first.__getitem__)
+        _add_unnamed_panel_type_finding([panel_types.used[one] for one in used], findings)
     return circuit_rows
+
+
+def _rows(count: int) -> str:
+    return f"{count} row" if count == 1 else f"{count} rows"
+
+
+def _add_unnamed_panel_type_finding(used: list[_UsedAsPanel], findings: FindingCollector) -> None:
+    """Say once which types explain the references to rows that are no panels.
+
+    The finding is information, which the score does not count. Each reference
+    keeps its own warning: whether such a type is a panel is for the register
+    to say.
+    """
+    # A longer type cannot be named, and a cell can hold 32,767 characters.
+    words = [
+        one.word
+        if len(one.word) <= MAX_PANEL_TYPE_CHARACTERS
+        else one.word[:MAX_PANEL_TYPE_CHARACTERS] + "…"
+        for one in used[:MAX_UNNAMED_TYPES_SHOWN]
+    ]
+    parts = [
+        f"'{word}' ({_rows(len(one.tags))}, named by {_rows(one.references)})"
+        for word, one in zip(words, used, strict=False)
+    ]
+    if len(used) > MAX_UNNAMED_TYPES_SHOWN:
+        parts.append(f"{len(used) - MAX_UNNAMED_TYPES_SHOWN:,} more")
+    listed = "; ".join(parts)
+    findings.append_notice(
+        Finding(
+            severity="info",
+            rule="UNNAMED_PANEL_TYPE",
+            row=None,
+            asset_tag=None,
+            field="asset_type",
+            message=(
+                "Other rows name as their panel rows of a type that is not a panel type: "
+                f"{listed}."
+            ),
+            suggestion=(
+                "If these are panels, send their types in panel_types and validate again. "
+                "If they are not, correct panel_tag in the rows that name them."
+            ),
+            value=", ".join(words),
+        )
+    )
 
 
 def _add_duplicate_circuit_findings(
@@ -745,7 +887,9 @@ def _quality_score(findings: FindingCollector, total_rows: int) -> float:
     return quality_score
 
 
-def validate_dataset(dataset: Dataset) -> ValidationOutcome:
+def validate_dataset(dataset: Dataset, panel_types: Sequence[str] = ()) -> ValidationOutcome:
+    """Run the rules on a register, with the panel types that it names for itself."""
+    named = frozenset(normalize_category(word) for word in panel_types)
     findings = FindingCollector()
     records = dataset.records
     records_by_row = dict(zip(dataset.row_numbers, records, strict=True))
@@ -753,7 +897,7 @@ def validate_dataset(dataset: Dataset) -> ValidationOutcome:
     _add_required_findings(dataset, findings)
     tag_rows, records_by_tag = _add_row_findings(dataset, findings)
     _add_duplicate_tag_findings(tag_rows, records_by_row, findings)
-    circuit_rows = _add_reference_findings(dataset, records_by_tag, findings)
+    circuit_rows = _add_reference_findings(dataset, records_by_tag, findings, named)
     _add_duplicate_circuit_findings(circuit_rows, records_by_row, findings)
     _add_supply_loop_findings(tag_rows, records_by_tag, findings)
     _add_naming_findings(records, dataset.row_numbers, findings)

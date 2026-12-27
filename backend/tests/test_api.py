@@ -55,6 +55,7 @@ async def test_validation_history_detail_and_reports(
         "created_at",
         "software_version",
         "quality_score",
+        "panel_types",
         "metrics",
         "issues",
         "download_urls",

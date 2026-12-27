@@ -89,7 +89,7 @@ async def test_a_saved_mapping_serves_the_next_register(client: AsyncClient) -> 
     created = await save(client, "  Block C  ")
     assert created.status_code == 201
     saved = created.json()
-    assert set(saved) == {"id", "name", "mapping", "created_at", "updated_at"}
+    assert set(saved) == {"id", "name", "mapping", "panel_types", "created_at", "updated_at"}
     assert saved["name"] == "Block C"
     assert saved["created_at"] == saved["updated_at"]
 
