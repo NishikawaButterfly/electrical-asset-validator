@@ -21,6 +21,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
+    CondPageBreak,
     Flowable,
     Paragraph,
     SimpleDocTemplate,
@@ -29,8 +30,8 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..models import ValidationIssue, ValidationRun
-from .finding_value import escaped, missing_value
+from ..models import ComparisonRun, ValidationIssue, ValidationRun
+from .finding_value import escaped, missing_value, visible
 from .ingest import CANONICAL_COLUMNS
 from .pdf_text import BOLD, REGULAR, REPLACEMENT, compose, printed
 
@@ -46,6 +47,10 @@ PDF_MARGIN = 12 * mm
 # reportlab keeps this distance between the margin and the text.
 PDF_PADDING = 6
 VERSION_NOT_RECORDED = "not recorded"
+# What a comparison shows for a blank cell, on the page too.
+EMPTY = "Empty"
+# How much of what two long values have in common is shown before they differ.
+PDF_COMMON_CHARACTERS = 50
 NO_BREAK_SPACE = "\N{NO-BREAK SPACE}"
 PDF_TRUNCATION_NOTE = (
     "Long values are truncated in this PDF for readability; "
@@ -222,7 +227,7 @@ class _ReportCanvas(Canvas):
     until then.
     """
 
-    def __init__(self, *args: Any, run: ValidationRun, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, run: ValidationRun | ComparisonRun, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         created_at = _utc(run.created_at)
         version = run.software_version or VERSION_NOT_RECORDED
@@ -262,7 +267,7 @@ class _DetailTable(Table):
 class _PdfReport:
     """The parts of a PDF report, one under the other."""
 
-    def __init__(self, run: ValidationRun) -> None:
+    def __init__(self, run: ValidationRun | ComparisonRun) -> None:
         self._run = run
         self._styles = getSampleStyleSheet()
         for name in ("Title", "Heading2"):
@@ -280,6 +285,11 @@ class _PdfReport:
 
     def paragraph(self, markup: str, style: str = "BodyText") -> None:
         self._parts.append(Paragraph(markup, self._styles[style]))
+
+    def heading(self, text: str) -> None:
+        # Not at the end of a page, away from what it is about.
+        self._parts.append(CondPageBreak(30 * mm))
+        self.paragraph(text, "Heading2")
 
     def space(self, millimetres: float) -> None:
         self._parts.append(Spacer(1, millimetres * mm))
@@ -374,6 +384,109 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
     else:
         report.paragraph("No issues were found.")
     return report.build(f"Validation report {validation.id}")
+
+
+def build_comparison_excel_report(comparison: ComparisonRun) -> bytes:
+    changes = [
+        [asset["asset_tag"], change["field"], change["before"], change["after"]]
+        for asset in comparison.changed
+        for change in asset["changes"]
+    ]
+    assets = ["asset_tag", "row"]
+    return _workbook(
+        [
+            ("Comparison ID", comparison.id),
+            ("Before file", comparison.before_filename),
+            ("After file", comparison.after_filename),
+            ("Created at", _utc_isoformat(comparison.created_at)),
+            ("Added", comparison.added_count),
+            ("Removed", comparison.removed_count),
+            ("Changed", comparison.changed_count),
+            ("Unchanged", comparison.unchanged_count),
+            ("Changed fields", len(changes)),
+            ("Software version", comparison.software_version or VERSION_NOT_RECORDED),
+        ],
+        [
+            ("Changed", ["asset_tag", "field", "before", "after"], changes),
+            ("Added", assets, ([asset[key] for key in assets] for asset in comparison.added)),
+            ("Removed", assets, ([asset[key] for key in assets] for asset in comparison.removed)),
+        ],
+    )
+
+
+def _in_common(one: str, other: str) -> int:
+    """Count the characters with which both texts start."""
+    pairs = enumerate(zip(one, other, strict=False))
+    return next((at for at, (a, b) in pairs if a != b), min(len(one), len(other)))
+
+
+def _both_shown(before: Any, after: Any) -> list[str]:
+    """Return both values of a change as a PDF shows them, so that they look different.
+
+    What is invisible is written as its escape. When the values are too long and
+    differ only where a cut would hide it, they start shortly before that place.
+    """
+    values = [
+        _Remark(EMPTY) if value is None else visible(str(value)) for value in (before, after)
+    ]
+    if max(map(len, values)) > MAX_PDF_TEXT_CHARACTERS:
+        start = _in_common(*values) - PDF_COMMON_CHARACTERS
+        if start + 2 * PDF_COMMON_CHARACTERS > MAX_PDF_TEXT_CHARACTERS:
+            return ["…" + value[start:] for value in values]
+    return values
+
+
+def build_comparison_pdf_report(comparison: ComparisonRun) -> bytes:
+    report = _PdfReport(comparison)
+    text = report.text
+    report.paragraph("Electrical Asset Comparison Report", "Title")
+    report.paragraph(
+        f"Before: {text(comparison.before_filename)} &nbsp;&nbsp; "
+        f"After: {text(comparison.after_filename)} &nbsp;&nbsp; "
+        f"Comparison ID: {escape(comparison.id)}"
+    )
+    report.space(5)
+    report.summary(
+        {
+            "Added": str(comparison.added_count),
+            "Removed": str(comparison.removed_count),
+            "Changed": str(comparison.changed_count),
+            "Unchanged": str(comparison.unchanged_count),
+        }
+    )
+    report.space(6)
+
+    report.heading("Changed assets")
+    if comparison.changed:
+        report.paragraph(PDF_TRUNCATION_NOTE)
+        report.space(2)
+        report.details(
+            {"Asset tag": 40, "Field": 28, "Before": 100, "After": 100},
+            (
+                [
+                    text(asset["asset_tag"]),
+                    text(change["field"]),
+                    *map(text.exact, _both_shown(change["before"], change["after"])),
+                ]
+                for asset in comparison.changed
+                for change in asset["changes"]
+            ),
+        )
+    else:
+        report.paragraph("No asset changed.")
+    for change, revision, assets in (
+        ("added", "after", comparison.added),
+        ("removed", "before", comparison.removed),
+    ):
+        report.heading(f"{change.capitalize()} assets")
+        if assets:
+            report.details(
+                {"Asset tag": 40, f"Row in the {revision} file": 228},
+                ([text(asset["asset_tag"]), text(asset["row"])] for asset in assets),
+            )
+        else:
+            report.paragraph(f"No asset was {change}.")
+    return report.build(f"Comparison report {comparison.id}")
 
 
 def _table_style() -> TableStyle:
