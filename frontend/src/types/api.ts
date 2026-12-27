@@ -39,6 +39,8 @@ export interface ValidationResult {
   created_at: string;
   software_version: string | null;
   quality_score: number;
+  // Null for a run made before the panel types were stored.
+  panel_types?: string[] | null;
   metrics: ValidationMetrics;
   issues: ValidationIssue[];
   download_urls: DownloadUrls;
@@ -50,6 +52,7 @@ export interface ValidationSummary {
   created_at: string;
   software_version: string | null;
   quality_score: number;
+  panel_types?: string[] | null;
   metrics: ValidationMetrics;
 }
 
@@ -117,6 +120,7 @@ export interface SavedMapping {
   id: string;
   name: string;
   mapping: ColumnMapping;
+  panel_types?: string[];
   created_at: string;
   updated_at: string;
 }

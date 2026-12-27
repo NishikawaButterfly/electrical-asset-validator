@@ -146,8 +146,10 @@ before the version was stored; the page and the reports then say `not recorded`.
 
 `panel_types` holds the panel types that the register named for itself (chapter
 [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)). It is `[]`
-when none was sent; the reports then say `none`. It is `null` for a run made
-before they were stored; the reports then say `not recorded`.
+when none was sent; the page and the reports then say `none`. It is `null` for a
+run made before they were stored; the page and the reports then say
+`not recorded`. The page states them under the name of the file, as
+`Panel types named: MCC, DB`.
 
 ## Validating several files
 

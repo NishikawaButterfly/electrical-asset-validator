@@ -138,8 +138,8 @@ def test_one_finding_names_the_word_whose_rows_are_used_as_panels() -> None:
     assert finding.value == "DB"
     # Six of the seven are named by another row. The main switchboard is not.
     assert finding.message == (
-        "Other rows name as their panel rows of a type that is not a panel type: "
-        "'DB' (6 rows, named by 17 rows)."
+        "Other rows name as their panel rows of this type, which is not a panel type: "
+        "6 rows, named by 17 rows."
     )
     assert finding.suggestion is not None
     assert "panel_types" in finding.suggestion
@@ -154,7 +154,7 @@ def test_the_new_finding_leaves_the_warnings_and_the_score_as_they_were() -> Non
     assert outcome.quality_score == 61.2
 
 
-def test_each_word_is_named_once_in_the_order_of_the_register() -> None:
+def test_each_word_has_its_own_finding_in_the_order_of_the_register() -> None:
     content = retyped(
         "DB",
         ("PNL-C-SVR,Server Room Panel,DB,", "PNL-C-SVR,Server Room Panel,mcc,"),
@@ -163,28 +163,82 @@ def test_each_word_is_named_once_in_the_order_of_the_register() -> None:
 
     outcome = judged(content, "M.C.C.")
 
-    [finding] = [finding for finding in outcome.findings if finding.rule == NEW_RULE]
-    assert finding.value == "DB, mcc"
-    assert finding.message.endswith(
-        ": 'DB' (4 rows, named by 13 rows); 'mcc' (1 row, named by 3 rows)."
-    )
-
-
-def test_the_finding_stays_short_with_many_types_and_with_a_long_one() -> None:
-    panels = [
-        f"PNL-{n},Board {n},{'T' * 70 if n == 0 else f'kind {n}'},Hall,,,400,0,active"
-        for n in range(12)
+    found = [finding for finding in outcome.findings if finding.rule == NEW_RULE]
+    assert [(finding.value, finding.message.partition(": ")[2]) for finding in found] == [
+        ("DB", "4 rows, named by 13 rows."),
+        ("mcc", "1 row, named by 3 rows."),
     ]
+    assert outcome.info_count == 2
+
+
+# Types that a register can have: with a comma, a quote, two spaces, the words of a message.
+ODD_TYPES = ["Board, main", "Owner's DB", "L-V  board", "x' (1 row, named by 1 row); 'Fake"]
+
+
+def test_the_value_of_a_finding_names_its_type_when_it_is_sent_back() -> None:
+    panels = [
+        f'PNL-{n},Board {n},"{word}",Hall,,,400,0,active' for n, word in enumerate(ODD_TYPES)
+    ]
+    loads = [f"MTR-{n},Motor {n},motor,Hall,PNL-{n},C-{n},400,5,active" for n in range(4)]
+    content = "\n".join([",".join(CANONICAL_COLUMNS), *panels, *loads]).encode("utf-8")
+    first = rules.validate_dataset(parse_dataset("register.csv", content))
+    values = [finding.value for finding in first.findings if finding.rule == NEW_RULE]
+
+    assert values == [*ODD_TYPES[:2], "L-V board", ODD_TYPES[3]]
+    for value in values:
+        assert value is not None
+        assert rules.parse_panel_types(json.dumps([value])) == [value]
+    again = rules.validate_dataset(
+        parse_dataset("register.csv", content), rules.parse_panel_types(json.dumps(values))
+    )
+    # What is left is about the two spaces of one cell.
+    assert [finding.rule for finding in again.findings] == ["NAMING_NORMALIZATION"]
+
+
+def test_no_more_than_ten_types_have_a_finding_and_one_more_counts_the_rest() -> None:
+    panels = [f"PNL-{n},Board {n},kind {n},Hall,,,400,0,active" for n in range(12)]
     loads = [f"MTR-{n},Motor {n},motor,Hall,PNL-{n},C-{n},400,5,active" for n in range(12)]
     content = "\n".join([",".join(CANONICAL_COLUMNS), *panels, *loads]).encode("utf-8")
 
     outcome = rules.validate_dataset(parse_dataset("register.csv", content))
 
+    found = [finding for finding in outcome.findings if finding.rule == NEW_RULE]
+    assert [finding.value for finding in found] == [*[f"kind {n}" for n in range(10)], None]
+    assert found[-1].message == (
+        "Other rows name as their panel rows of more types that are not panel types. "
+        "Types without a finding: 2."
+    )
+    assert outcome.info_count == 11
+
+
+@pytest.mark.parametrize(
+    ("word", "shown", "reason"),
+    [
+        ("T" * 70, "T" * 64 + "…", "Each panel type must have 1 to 64 characters."),
+        ("D\u200bB", "D\\u200bB", UNPRINTABLE),
+    ],
+)
+def test_a_type_that_cannot_be_named_has_a_finding_that_says_so_and_no_value(
+    word: str, shown: str, reason: str
+) -> None:
+    rows = [
+        f"PNL-1,Board 1,{word},Hall,,,400,0,active",
+        "MTR-1,Motor 1,motor,Hall,PNL-1,C-1,400,5,active",
+    ]
+    content = "\n".join([",".join(CANONICAL_COLUMNS), *rows]).encode("utf-8")
+
+    outcome = rules.validate_dataset(parse_dataset("register.csv", content))
+
     [finding] = [finding for finding in outcome.findings if finding.rule == NEW_RULE]
-    start = "Other rows name as their panel rows of a type that is not a panel type: "
-    assert finding.message.startswith(f"{start}'{'T' * 64}…' (1 row, named by 1 row); 'kind 1' (")
-    assert finding.message.endswith("; 'kind 9' (1 row, named by 1 row); 2 more.")
-    assert finding.value == ", ".join(["T" * 64 + "…", *[f"kind {n}" for n in range(1, 10)]])
+    assert finding.value is None
+    assert finding.message == (
+        "Other rows name as their panel rows of a type that cannot be named in panel_types: "
+        f"'{shown}' (1 row, named by 1 row). {reason}"
+    )
+    assert finding.suggestion is not None
+    assert "panel_types" not in finding.suggestion
+    with pytest.raises(MappingError):
+        rules.parse_panel_types(json.dumps([word]))
 
 
 def test_a_row_that_names_itself_is_not_counted() -> None:
@@ -336,7 +390,10 @@ async def test_a_validation_refuses_panel_types_that_cannot_be_used(client: Asyn
     )
 
     assert refused.status_code == 422
-    assert refused.json()["detail"] == "panel_types must be a JSON array of texts."
+    assert refused.json() == {
+        "detail": "panel_types must be a JSON array of texts.",
+        "field": "panel_types",
+    }
     assert (await client.get("/api/v1/validations")).json() == []
 
 
@@ -401,5 +458,34 @@ async def test_a_saved_mapping_refuses_panel_types_that_cannot_be_used(
     refused = await client.post("/api/v1/mappings", json=body)
 
     assert refused.status_code == 422
-    assert refused.json()["detail"] == message
+    assert refused.json() == {"detail": message, "field": "panel_types"}
     assert (await client.get("/api/v1/mappings")).json() == []
+
+
+@pytest.mark.anyio
+async def test_a_refusal_for_another_reason_names_no_field(client: AsyncClient) -> None:
+    body = {"name": "Block C", "mapping": {"Tag": "no_such_field"}, "panel_types": ["DB"]}
+
+    saved = await client.post("/api/v1/mappings", json=body)
+    run = await client.post(
+        "/api/v1/validations",
+        files=upload(retyped("DB")),
+        data={"mapping": "[]", "panel_types": '["DB"]'},
+    )
+
+    assert (saved.status_code, run.status_code) == (422, 422)
+    assert set(saved.json()) == {"detail"}
+    assert set(run.json()) == {"detail"}
+
+
+@pytest.mark.anyio
+async def test_the_list_of_validations_says_which_panel_types_each_run_had(
+    client: AsyncClient,
+) -> None:
+    for data in ({"mapping": MAPPING}, {"mapping": MAPPING, "panel_types": '["DB", "MCC"]'}):
+        created = await client.post("/api/v1/validations", files=upload(retyped("DB")), data=data)
+        assert created.status_code == 201
+
+    listed = (await client.get("/api/v1/validations")).json()
+
+    assert sorted((run["panel_types"] for run in listed), key=len) == [[], ["DB", "MCC"]]

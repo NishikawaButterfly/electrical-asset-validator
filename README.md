@@ -392,7 +392,8 @@ comparison it applies to both files. When their headers differ, send
 
 `POST /validations` also accepts an optional `panel_types` form field: a JSON
 array of the asset types that are panels in this register, next to the four
-built-in words. `POST /mappings` keeps one with a saved mapping. See the
+built-in words. `POST /mappings` keeps one with a saved mapping. A 422 about
+them has `"field": "panel_types"` beside `detail`. See the
 [manual](docs/user-guide/03-preparing-a-register.md#getting-the-panel-hierarchy-right).
 
 `POST /mappings` takes `{"name": "...", "mapping": {...}}` and refuses a mapping

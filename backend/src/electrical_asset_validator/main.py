@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api import router
+from .api import PanelTypesRefused, router
 from .config import Settings, get_settings
 from .database import build_engine, build_session_factory
 from .middleware import RequestBodyLimitMiddleware
@@ -29,6 +29,12 @@ async def _refuse_request(_request: Request, refusal: Exception) -> JSONResponse
     errors = cast("RequestValidationError", refusal).errors()
     detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]
     return JSONResponse({"detail": detail}, status_code=422)
+
+
+async def _refuse_panel_types(_request: Request, refusal: Exception) -> JSONResponse:
+    """Name the field beside the sentence, so that a client need not read the sentence."""
+    refused = cast("PanelTypesRefused", refusal)
+    return JSONResponse({"detail": refused.detail, "field": refused.field}, status_code=422)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -56,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.add_exception_handler(RequestValidationError, _refuse_request)
+    application.add_exception_handler(PanelTypesRefused, _refuse_panel_types)
     application.state.settings = runtime_settings
     application.state.engine = engine
     application.state.session_factory = session_factory

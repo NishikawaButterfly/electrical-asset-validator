@@ -14,12 +14,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them with a saved mapping. A named type is compared with the whole of
   `asset_type`; the four built-in words still match inside it. The answer of a
   validation, its PDF and its workbook state which ones it was judged with: at its
-  next start the server adds a column for them to two tables of the database. The
-  page has no field for them yet. (#34)
+  next start the server adds a column for them to two tables of the database.
+  (#34)
+- The page has the field **Panel types of this register** in the Validate file
+  tab, with one type on each line. It sends the types with a validation and with
+  a saved mapping, and applying a saved mapping fills it. An `UNNAMED_PANEL_TYPE`
+  finding whose value is a type that the field does not have gets a button, which
+  names the type and validates the file again. A run reopened from the recent
+  runs has no buttons. The result and the recent runs state the panel types of a
+  run, and each summary of `GET /api/v1/validations` has `panel_types` for that.
+  A 422 about the panel types of a request has `"field": "panel_types"` beside
+  `detail`. (#34)
 - The rule `UNNAMED_PANEL_TYPE`. When rows name as their panel rows of a type that
-  is not a panel type, one finding names each such type, with the number of those
-  rows and of the rows that name them. It is information, which the score does not
-  count, and the warnings on the rows stay. (#34)
+  is not a panel type, each of the first ten such types has a finding, with the
+  number of those rows and of the rows that name them. Its value is the type when
+  `panel_types` can take it. One more finding counts the other types. It is
+  information, which the score does not count, and the warnings on the rows stay.
+  (#34)
 - A comparison has a PDF and an Excel report, on the page and in the API. Both
   name the version that made it, which is stored with it from now on: at its next
   start the server adds a column for it to the database. (#29)
@@ -34,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A word of a message or of a suggestion that is wider than its column of the
+  findings table breaks inside the column. It ran over the next one.
 - The Excel report of a large register no longer takes minutes. Its time grew with the
   square of the rows, and now it grows in proportion: on one laptop, 50,000 rows went from
   442 seconds to 9. (#101)

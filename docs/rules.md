@@ -80,7 +80,7 @@ as missing values.
 | `DUPLICATE_CIRCUIT_REFERENCE` | `panel_tag`, `circuit_ref` | warning | More than one asset claims the same panel and circuit combination. |
 | `CIRCUIT_REFERENCE_FORMAT` | `circuit_ref` | warning | The circuit reference does not follow the accepted format. |
 | `SUPPLY_LOOP` | `panel_tag` | error for an asset that names itself; warning for a longer loop | The panel references lead from an asset back to itself. One finding gives the path. |
-| `UNNAMED_PANEL_TYPE` | `asset_type` | info | Rows name as their panel rows that are not panel-like. One finding names each type of such rows, with the number of those rows and of the rows that name them. As information it has no weight in the score. |
+| `UNNAMED_PANEL_TYPE` | `asset_type` | info | Rows name as their panel rows that are not panel-like. Each type of such rows has a finding, with the type as its value and the number of those rows and of the rows that name them. The first ten types have a finding each; one more finding counts the rest. As information it has no weight in the score. |
 
 The accepted statuses are:
 

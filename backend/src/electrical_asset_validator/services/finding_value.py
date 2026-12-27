@@ -5,15 +5,17 @@ from __future__ import annotations
 MAX_VALUE_CHARACTERS = 200
 NO_VALUE = "no value"
 VALUE_NOT_RECORDED = "not recorded"
-# The findings of these rules are about a value that is missing or about the
-# whole file. A finding of another rule without a value belongs to a run made
-# before the value was stored. The page has the same list in IssueTable.tsx.
+# A finding of these rules can be without a value: it is about a value that is
+# missing, about the whole file, or about a panel type that cannot be named. A
+# finding of another rule without a value belongs to a run made before the
+# value was stored. The page has the same list in IssueTable.tsx.
 RULES_WITHOUT_VALUE = frozenset(
     {
         "MISSING_COLUMN",
         "REQUIRED_FIELD",
         "MISSING_PANEL_REFERENCE",
         "MISSING_CIRCUIT_REFERENCE",
+        "UNNAMED_PANEL_TYPE",
         "TYPO_CHECK_INCOMPLETE",
         "FINDING_LIMIT_REACHED",
     }

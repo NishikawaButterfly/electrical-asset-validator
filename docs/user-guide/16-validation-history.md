@@ -8,7 +8,9 @@ At the bottom of the page, headed **Recent runs**. One entry per validation or
 comparison, newest first. Each shows when it ran, in your local time zone, and:
 
 - for a validation, the source filename, the quality score in a coloured pill, and
-  the finding count;
+  the finding count, and under the time the panel types that the run had, as
+  `Panel types named: MCC, DB`, `none`, or `not recorded` for a run made before
+  they were stored;
 - for a comparison, both filenames, the word **Comparison**, and how many assets
   differ, which is the added, removed, and changed ones together.
 
@@ -74,8 +76,8 @@ has passed. Chapter [20](20-troubleshooting.md) works through them.
 curl --cookie jar.txt http://localhost:8000/api/v1/validations
 ```
 
-Returns the summaries — id, filename, timestamp, software version, score, and
-metrics — newest first, but **not** the findings. Fetch a single run by id for
+Returns the summaries — id, filename, timestamp, software version, score, panel
+types, and metrics — newest first, but **not** the findings. Fetch a single run by id for
 those:
 
 ```bash

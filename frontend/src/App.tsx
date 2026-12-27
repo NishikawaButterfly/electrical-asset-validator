@@ -15,8 +15,12 @@ import { ColumnMappingPanel } from "./components/ColumnMappingPanel";
 import { ComparisonResults } from "./components/ComparisonResults";
 import { FileDropzone } from "./components/FileDropzone";
 import { Icon } from "./components/Icons";
+import { PanelTypesField } from "./components/PanelTypesField";
 import { RecentRuns } from "./components/RecentRuns";
-import { ValidationResults } from "./components/ValidationResults";
+import {
+  ValidationResults,
+  type RunBefore,
+} from "./components/ValidationResults";
 import type {
   ComparisonHistoryItem,
   ComparisonResult,
@@ -34,6 +38,11 @@ import {
   selectionsFor,
   type MappingSelections,
 } from "./utils/mapping";
+import {
+  joinPanelTypes,
+  parsePanelTypes,
+  refusedPanelTypes,
+} from "./utils/panelTypes";
 
 type WorkspaceMode = "validate" | "compare";
 type SubmissionState = "idle" | "validating" | "comparing";
@@ -63,6 +72,7 @@ function validationSummary(result: ValidationResult): RunSummary {
     created_at: result.created_at,
     software_version: result.software_version,
     quality_score: result.quality_score,
+    panel_types: result.panel_types,
     metrics: result.metrics,
   };
 }
@@ -129,6 +139,15 @@ export default function App() {
   const [retentionMinutes, setRetentionMinutes] = useState(0);
   const [apiToken, setApiToken] = useState(() => getStoredApiToken());
   const [tokenDraft, setTokenDraft] = useState(() => getStoredApiToken());
+  const [panelTypesText, setPanelTypesText] = useState("");
+  // Each refusal is another object, so that the same sentence twice is two refusals.
+  const [panelTypesRefusal, setPanelTypesRefusal] = useState<{
+    text: string;
+  } | null>(null);
+  // Whether the result on the page is of the file that is selected.
+  const [resultOfFile, setResultOfFile] = useState(false);
+  const [runBefore, setRunBefore] = useState<RunBefore | null>(null);
+  const panelTypesRef = useRef<HTMLTextAreaElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
   const inspectionAbortRef = useRef<AbortController | null>(null);
   const beforeAbortRef = useRef<AbortController | null>(null);
@@ -200,6 +219,18 @@ export default function App() {
     return () => controller.abort();
   }, [configLoaded, recentBlocked, apiToken]);
 
+  // A refusal is read where it can be corrected.
+  useEffect(() => {
+    if (panelTypesRefusal) panelTypesRef.current?.focus();
+  }, [panelTypesRefusal]);
+
+  const refusePanelTypes = (text: string) => setPanelTypesRefusal({ text });
+
+  const handlePanelTypesChange = (text: string) => {
+    setPanelTypesText(text);
+    setPanelTypesRefusal(null);
+  };
+
   const handleTokenSubmit = (event: FormEvent) => {
     event.preventDefault();
     const token = tokenDraft.trim();
@@ -244,6 +275,7 @@ export default function App() {
     clearResults();
     setInspection(null);
     setMappingSelections({});
+    handlePanelTypesChange("");
     inspectFile(file, inspectionAbortRef, setInspection);
   };
 
@@ -268,30 +300,57 @@ export default function App() {
       ...items.filter((item) => item.id !== run.id),
     ]);
 
-  const handleValidation = async (event: FormEvent) => {
-    event.preventDefault();
+  const runValidation = async (
+    panelTypes: string[],
+    before: RunBefore | null,
+  ) => {
     if (!validationFile || isSubmitting) return;
 
     setSubmissionState("validating");
     setSubmissionError(null);
+    setPanelTypesRefusal(null);
     clearResults();
 
     try {
       const result = await api.createValidation(
         validationFile,
         mappingFor(inspection, mappingSelections),
+        panelTypes,
       );
       setValidationResult(result);
+      setResultOfFile(true);
+      setRunBefore(before);
       setComparisonResult(null);
       addRecent(validationSummary(result));
       revealResults(
         `Validation complete for ${result.filename}. Quality score ${formatQualityScore(result.quality_score)} out of 100 with ${result.metrics.issue_count} issues.`,
       );
     } catch (error) {
-      setSubmissionError(getErrorMessage(error));
+      if (refusedPanelTypes(error)) {
+        refusePanelTypes(error.message);
+      } else {
+        setSubmissionError(getErrorMessage(error));
+      }
     } finally {
       setSubmissionState("idle");
     }
+  };
+
+  const handleValidation = (event: FormEvent) => {
+    event.preventDefault();
+    void runValidation(parsePanelTypes(panelTypesText), null);
+  };
+
+  // A type of a finding reaches the field here and nowhere else.
+  const handleNamePanelType = (type: string) => {
+    if (!validationResult || isSubmitting) return;
+    const panelTypes = [...parsePanelTypes(panelTypesText), type];
+    setPanelTypesText(joinPanelTypes(panelTypes));
+    void runValidation(panelTypes, {
+      type,
+      qualityScore: validationResult.quality_score,
+      issueCount: validationResult.metrics.issue_count,
+    });
   };
 
   const handleComparison = async (event: FormEvent) => {
@@ -340,6 +399,8 @@ export default function App() {
         const result = await api.getValidation(run.id);
         setMode("validate");
         setValidationResult(result);
+        setResultOfFile(false);
+        setRunBefore(null);
         revealResults(
           `Opened validation for ${result.filename}. Quality score ${formatQualityScore(result.quality_score)} out of 100 with ${result.metrics.issue_count} issues.`,
         );
@@ -544,8 +605,22 @@ export default function App() {
                       }))
                     }
                     onApply={setMappingSelections}
+                    onApplyPanelTypes={(types) =>
+                      handlePanelTypesChange(joinPanelTypes(types))
+                    }
+                    onPanelTypesRefused={refusePanelTypes}
+                    panelTypes={parsePanelTypes(panelTypesText)}
                     savedNote={savedNote}
                     selections={mappingSelections}
+                  />
+                )}
+                {validationFile && (
+                  <PanelTypesField
+                    disabled={isSubmitting}
+                    error={panelTypesRefusal?.text ?? null}
+                    inputRef={panelTypesRef}
+                    onChange={handlePanelTypesChange}
+                    value={panelTypesText}
                   />
                 )}
                 <div className="form-action">
@@ -742,7 +817,14 @@ export default function App() {
             >
               {validationResult && (
                 <ValidationResults
+                  before={runBefore}
                   downloadError={downloadError}
+                  namedPanelTypes={parsePanelTypes(panelTypesText)}
+                  onNamePanelType={
+                    resultOfFile && validationFile
+                      ? handleNamePanelType
+                      : undefined
+                  }
                   downloading={downloading}
                   onDownload={(format) =>
                     void handleDownload(

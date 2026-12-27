@@ -181,7 +181,7 @@ describe("Saved column mappings", () => {
     await click(user, "Save mapping");
     expect(await screen.findByText("Saved “Block C”.")).toHaveRole("status");
     expect(server.saves).toEqual([
-      { name: "Block C", mapping: blockC.mapping, replace: false },
+      { name: "Block C", mapping: blockC.mapping, replace: false, panel_types: [] },
     ]);
 
     await user.upload(
@@ -628,6 +628,7 @@ describe("Saved column mappings", () => {
       screen.getByLabelText("Voltage (V)"),
       screen.getByLabelText("Save these choices as"),
       screen.getByRole("button", { name: "Save mapping" }),
+      screen.getByLabelText("Panel types of this register"),
       screen.getByRole("button", { name: "Run validation" }),
     ]) {
       await user.tab();

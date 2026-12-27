@@ -138,8 +138,10 @@ mapping (chapter [3](03-preparing-a-register.md#getting-the-panel-hierarchy-righ
 | Panel types of one validation or saved mapping | 20 | `No more than 20 panel types can be named.` |
 | Characters in a panel type | 1 to 64 | `Each panel type must have 1 to 64 characters.` |
 
-The page has no field for them. They are sent over the API. A comparison of two
-registers takes no panel types: a `panel_types` field sent with one is ignored.
+On the page they go in the field **Panel types of this register** (chapter
+[5](05-column-mapping.md#naming-the-panel-types-of-a-register)), one on each
+line. A comparison of two registers takes no panel types: a `panel_types` field sent
+with one is ignored.
 
 ## Comparison details
 

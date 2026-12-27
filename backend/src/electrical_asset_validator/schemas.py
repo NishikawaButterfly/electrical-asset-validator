@@ -67,6 +67,8 @@ class ValidationHistoryItem(BaseModel):
     created_at: datetime
     software_version: str | None
     quality_score: float
+    # As in ValidationResponse.
+    panel_types: list[str] | None = None
     metrics: ValidationMetrics
 
 
