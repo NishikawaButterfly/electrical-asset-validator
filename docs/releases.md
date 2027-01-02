@@ -72,7 +72,11 @@ the workflow and the tag. Each of the seven files has one.
    `backend/src/electrical_asset_validator/__init__.py`, in `frontend/package.json`
    and its lock, and in the user manual. Run `uv lock` in `backend`. Give the
    changelog section its version, date and link. `backend/tests/test_version.py`
-   fails while they disagree.
+   fails while they disagree. Then make `assets/screenshots/validation.jpg` again,
+   from a run of CI with the new version: it is the top of `en/result-error.png`, down
+   to the third finding, in the artifact `page-in-each-language`, and
+   `test_decision_stands_above_the_score` in `backend/tests/test_page_browser.py`
+   takes it.
 2. Merge it, and wait for CI on `main`.
 3. Push an annotated tag `vX.Y.Z` on the merge commit. The workflow refuses a tag
    that is not the version of the package. It installs the files in an empty
