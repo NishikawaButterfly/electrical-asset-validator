@@ -157,7 +157,9 @@ You have two ways out, and both are legitimate:
   numbers depend on a sheet nobody kept is not a record of anything. Work with
   formulas, issue values.
 - **Free-text commentary in the canonical columns.** Put site notes in an extra
-  column — extra columns are reported once as information and otherwise ignored.
+  column — extra columns are reported once as information, and no rule checks what
+  is in them. They do add to the size of the file (chapter
+  [19](19-limits.md#file-size)).
 - **Anything you would not want stored.** Uploaded rows are kept in the server's
   database and appear in the Excel export. Chapter
   [18](18-privacy-and-retention.md) is specific about what that means.

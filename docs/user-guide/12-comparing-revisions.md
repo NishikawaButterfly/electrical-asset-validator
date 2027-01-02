@@ -106,7 +106,7 @@ means and where it will surprise you.
 ## What counts as a difference
 
 Only the nine canonical fields are compared, and `asset_tag` itself is excluded —
-it is the key, so it cannot differ. Extra columns are ignored entirely: two files
+it is the key, so it cannot differ. Extra columns are not compared: two files
 identical except that one has a `notes` column compared as **3 unchanged, 0
 changed**.
 

@@ -117,7 +117,8 @@ info  UNEXPECTED_COLUMN  Column 'notes' is not part of the canonical schema.
 ```
 
 Information findings never reduce the score. You do not need to strip your extra
-columns before uploading, and nothing in the exports will contain them either —
+columns before uploading, unless they make the file too big (chapter
+[19](19-limits.md#file-size)), and nothing in the exports will contain them either —
 see chapter [15](15-xlsx-report.md).
 
 ## CSV specifics

@@ -70,13 +70,15 @@ Something very large was pasted into a cell. Find it and remove it.
 
 ### "Each file must be no larger than 10 MB." / "The multipart request body is too large for this upload route."
 
-Both are size refusals; see chapter [19](19-limits.md). Saving an XLSX register
-as CSV usually solves it outright.
+Both are size refusals. Remove what is not the register: other sheets, pictures,
+formatting, extra columns. If it is still too big, split it. Chapter
+[19](19-limits.md#file-size) has the sizes to expect.
 
 ### "Files may contain no more than 50,000 data rows." / "no more than 64 columns."
 
-Split the register, or remove the extra columns. Extra columns cost nothing up to
-the cap, so this only bites on very wide exports.
+Split the register, or remove the extra columns. Up to the cap they do not change
+the score, but they add to the size of the file (chapter
+[19](19-limits.md#file-size)).
 
 ## XLSX-specific refusals
 
