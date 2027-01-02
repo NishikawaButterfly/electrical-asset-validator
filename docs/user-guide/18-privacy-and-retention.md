@@ -116,8 +116,8 @@ Take that literally. Specifically:
   stored unencrypted on their machine for the duration. Session scoping protects
   you from other visitors, not from the operator.
 - **It restarts.** Anything in it may vanish before the 30 minutes are up.
-- **At the time of writing it reports version `0.1.0`** from
-  `/api/v1/health`, while this manual documents 0.3.0. Behaviour on the demo may
+- **At the time of writing it reports version `0.3.0`** from
+  `/api/v1/health`, while this manual documents 0.4.0. Behaviour on the demo may
   differ from what is written here. Check the version yourself if it matters.
 
 Use it to see what the software does, with the fictional files in

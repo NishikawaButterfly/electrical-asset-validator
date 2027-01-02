@@ -86,10 +86,10 @@ showing its count. **Changed** opens first, listing one card per asset with a
 before-and-after table of just the fields that differ:
 
 ```
+DB-001    1 field      voltage_v  400  →  415
 MTR-001   1 field      power_kw   18.5  →  22
 MTR-002   1 field      status     standby  →  active
 UPS-001   1 field      status     active  →  decommissioned
-DB-001    1 field      voltage_v  400  →  415
 ```
 
 **Added** and **Removed** are plainer — asset tag, the source row in whichever
@@ -178,10 +178,11 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
 
 ```json
 {
-  "id": "0f6c1a29-...",
+  "id": "62439b52-...",
   "before_filename": "revision-a.csv",
   "after_filename": "revision-b.csv",
-  "created_at": "2026-08-14T15:06:02.118Z",
+  "created_at": "2027-01-02T06:59:26.400892Z",
+  "software_version": "0.4.0",
   "summary": {"added": 1, "removed": 1, "changed": 4, "unchanged": 10},
   "added": [{"asset_tag": "MTR-009", "row": 16}],
   "removed": [{"asset_tag": "HTR-003", "row": 16}],
@@ -189,8 +190,16 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
     {"asset_tag": "DB-001", "changes": [
       {"field": "voltage_v", "before": 400, "after": 415}]},
     {"asset_tag": "MTR-001", "changes": [
-      {"field": "power_kw", "before": 18.5, "after": 22}]}
-  ]
+      {"field": "power_kw", "before": 18.5, "after": 22}]},
+    {"asset_tag": "MTR-002", "changes": [
+      {"field": "status", "before": "standby", "after": "active"}]},
+    {"asset_tag": "UPS-001", "changes": [
+      {"field": "status", "before": "active", "after": "decommissioned"}]}
+  ],
+  "download_urls": {
+    "excel": "/api/v1/comparisons/62439b52-.../report.xlsx",
+    "pdf": "/api/v1/comparisons/62439b52-.../report.pdf"
+  }
 }
 ```
 
@@ -210,9 +219,8 @@ If both files have the same headers, one field `mapping` does for both. Every
 header in it must then be in both files. A request with `mapping` and one of the
 other two is refused with HTTP 422.
 
-The answer has a `download_urls` object with the paths of both reports, and
-`/api/v1/comparisons` lists the comparisons of your session
-(chapter [16](16-validation-history.md#over-the-api)).
+`download_urls` has the paths of both reports, and `/api/v1/comparisons` lists the
+comparisons of your session (chapter [16](16-validation-history.md#over-the-api)).
 
 ## Taking a comparison away
 

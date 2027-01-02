@@ -29,7 +29,7 @@ Landscape A4. Top to bottom:
 
 1. **The title** — `Electrical Asset Validation Report`.
 2. **One identification line** — `Source: invalid-register.csv    Validation ID:
-   0a0b7205-fa0b-44be-b575-9bcb44fb51af`. When the report has characters that
+   851622b2-fa4b-446b-84e7-faeb80b498f5`. When the report has characters that
    it cannot show, a note about them follows
    ([Which scripts it shows](#which-scripts-it-shows)).
 3. **Whether the register can be accepted**, in bold, with what that rests on
@@ -71,7 +71,7 @@ report.
 ## The last line of each page
 
 ```
-Run at 2026-08-14 15:10 UTC, software version 0.3.0                 Page 1 of 1
+Run at 2027-01-02 06:59 UTC, software version 0.4.0                 Page 1 of 1
 ```
 
 - **When the validation ran**, in UTC. It is not the time of the download, and

@@ -58,7 +58,7 @@ Below the decision, the same file gives:
 
 Above the decision is the source filename, the completion time in your local time
 zone, and a line that names the run as the PDF report does:
-`Run at 2026-08-14 15:10 UTC, software version 0.3.0`. To
+`Run at 2027-01-02 06:59 UTC, software version 0.4.0`. To
 the right, **Download Excel** and **Download PDF** (chapters
 [15](15-xlsx-report.md) and [14](14-pdf-report.md)).
 
@@ -125,10 +125,10 @@ The response is HTTP 201 and the complete result:
 
 ```json
 {
-  "id": "0a0b7205-fa0b-44be-b575-9bcb44fb51af",
+  "id": "851622b2-fa4b-446b-84e7-faeb80b498f5",
   "filename": "invalid-register.csv",
-  "created_at": "2026-08-14T15:10:31.402816Z",
-  "software_version": "0.3.0",
+  "created_at": "2027-01-02T06:59:26.173610Z",
+  "software_version": "0.4.0",
   "quality_score": 58.2,
   "can_be_accepted": false,
   "panel_types": [],
@@ -144,8 +144,8 @@ The response is HTTP 201 and the complete result:
   },
   "issues": [ ... ],
   "download_urls": {
-    "excel": "/api/v1/validations/0a0b7205-.../report.xlsx",
-    "pdf": "/api/v1/validations/0a0b7205-.../report.pdf"
+    "excel": "/api/v1/validations/851622b2-.../report.xlsx",
+    "pdf": "/api/v1/validations/851622b2-.../report.pdf"
   }
 }
 ```

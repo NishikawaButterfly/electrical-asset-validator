@@ -20,9 +20,9 @@ icon and colour for an error, for a warning, and for neither. The score has one
 colour whatever its value.
 
 ```
-revision-a.csv → revision-b.csv   27 Dec 2026, 01:56   Comparison   6 assets differ
-revision-a.csv                    27 Dec 2026, 01:56   Can be accepted        100   0 issues
-invalid-register.csv              27 Dec 2026, 01:56   Cannot be accepted    58.2   12 issues
+revision-a.csv → revision-b.csv   Jan 2, 2027, 6:59 AM   Comparison   6 assets differ
+revision-a.csv                    Jan 2, 2027, 6:59 AM   Can be accepted      100   0 issues
+invalid-register.csv              Jan 2, 2027, 6:59 AM   Cannot be accepted  58.2   12 issues
 ```
 
 Before your first run it reads **No runs yet — Completed runs will appear here.**

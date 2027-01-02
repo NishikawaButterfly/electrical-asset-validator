@@ -25,9 +25,9 @@ register:
 
 | Metric | Value |
 |--------|-------|
-| Validation ID | `b26a65a5-469f-49ce-bfb8-21675a200c34` |
+| Validation ID | `bb461778-038c-406d-8e78-7af314421fcb` |
 | Source file | `register-as-received.csv` |
-| Created at | `2026-08-14T15:05:51.933924Z` |
+| Created at | `2027-01-02T06:59:27.019781Z` |
 | Can be accepted | `False` |
 | Quality score | `72.7` |
 | Total rows | `22` |
@@ -39,7 +39,7 @@ register:
 | Errors listed | `6` |
 | Warnings | `4` |
 | Information | `0` |
-| Software version | `0.3.0` |
+| Software version | `0.4.0` |
 | Panel types named | `none` |
 
 Some of these need a word. **Can be accepted** is `True` exactly when **Errors** is

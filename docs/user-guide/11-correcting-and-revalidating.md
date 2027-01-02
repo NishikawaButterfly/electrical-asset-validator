@@ -70,9 +70,10 @@ it means the next comparison against the previous revision will report
 `FAN-C-03` added and nothing removed — because the old duplicate never had a
 distinct identity. Chapter [13](13-added-removed-modified.md).
 
-**Use the suggestions.** Four of the eight edits above are exactly what the
-suggestion column offered: `active` for `Active`, and so on. Where a suggestion
-exists, it is a value the engine believes is correct.
+**Use the suggestions.** One of the eight edits above is exactly what the
+suggestion column offered: `active` for `Active`. The other findings have none,
+because the software cannot know the value. Where a suggestion exists, it is a
+value the engine believes is correct.
 
 ## Revalidating
 

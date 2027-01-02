@@ -162,10 +162,10 @@ and the newer one in **After revision**, and click **Compare revisions**.
 Added     MTR-009   row 16
 Removed   HTR-003   row 16
 
+DB-001    voltage_v  400 → 415
 MTR-001   power_kw   18.5 → 22
 MTR-002   status     standby → active
 UPS-001   status     active → decommissioned
-DB-001    voltage_v  400 → 415
 ```
 
 Six questions for the meeting, and only the software can tell you to ask them:
@@ -193,7 +193,7 @@ For the corrected register, from its result panel:
 
   ```
   Electrical Asset Validation Report
-  Source: register-corrected.csv    Validation ID: 25a4c43a-e83a-44d0-882d-90f35f7d4a93
+  Source: register-corrected.csv    Validation ID: 55b08b03-be3e-4af9-aa2c-2830c7189c05
   Can be accepted: the rules found no error and no warning.
   Panel types named: none
 
@@ -201,9 +201,10 @@ For the corrected register, from its result panel:
   100.0          24    24          0       0         0
 
   Findings
+  Long values are truncated in this PDF for readability; the XLSX report preserves the accepted source values.
   No issues were found.
 
-  Run at 2026-12-26 16:57 UTC, software version 0.3.0              Page 1 of 1
+  Run at 2027-01-02 06:59 UTC, software version 0.4.0              Page 1 of 1
   ```
 
 - **Download Excel** — the same decision, numbers, time and version on its Summary

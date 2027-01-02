@@ -212,8 +212,8 @@ pasted into the tag column, or several concatenated fields. It is also the
 boundary the comparison enforces, which refuses a file with an over-long tag.
 
 **How to fix.** Shorten the tag, and check whether the tag column has been
-loaded with something that belongs in `asset_name`. A tag this long fails the
-format rule as well, so expect two errors on the row.
+loaded with something that belongs in `asset_name`. A description has spaces and
+small letters, which fail the format rule as well, so expect two errors on the row.
 
 ---
 

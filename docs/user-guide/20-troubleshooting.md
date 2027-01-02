@@ -224,7 +224,7 @@ re-upload them in the right order.
 
 ## History and access
 
-### "No validations yet" but I ran some
+### "No runs yet" but I ran some
 
 The history is scoped to your browser session
 (chapter [17](17-authentication.md)). Any of these will empty it: a different
@@ -272,7 +272,7 @@ curl http://localhost:8000/api/v1/health
 ```
 
 ```json
-{"status": "ok", "version": "0.3.0", "database": "ok"}
+{"status": "ok", "version": "0.4.0", "database": "ok"}
 ```
 
 ### The download button does nothing
