@@ -49,7 +49,7 @@ single register from first upload to the evidence a handover meeting asks for.
 | 1 | [Introduction](01-introduction.md) | What the software is for, and the vocabulary the rest of the manual uses |
 | 2 | [Supported input files](02-input-files.md) | CSV and XLSX, encodings, size limits, and what a well-formed register looks like |
 | 3 | [Preparing a register](03-preparing-a-register.md) | What to do to the file before you upload it |
-| 4 | [Uploading a file](04-uploading.md) | Selecting a file and what happens the moment you do |
+| 4 | [Uploading a file](04-uploading.md) | The language of the page, selecting a file and what happens the moment you do |
 | 5 | [Mapping non-standard columns](05-column-mapping.md) | Using a register whose headers are not the canonical names |
 | 6 | [Running a validation](06-running-a-validation.md) | Starting the run and reading the result summary |
 | 7 | [The quality score](07-quality-score.md) | How the number is computed, and what it is not |

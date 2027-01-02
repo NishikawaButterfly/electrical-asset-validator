@@ -43,6 +43,11 @@ verification.
 - Compare two revisions to get added, removed, and modified assets, plus
   field-level change details keyed by `asset_tag`.
 - Past validations stay retrievable through a versioned API.
+- The page can be read in eleven languages: English, Spanish, Simplified
+  Chinese, Arabic (from right to left), German, Hindi, Thai, Polish, French,
+  Russian and Japanese. The reports, the API, the documents and the text that
+  the server sends stay in English. The [manual](docs/user-guide/04-uploading.md#the-language-of-the-page)
+  has the details.
 - Reports download as PDF or XLSX. Both say when the run was made and by which
   version of the software. The PDF numbers its pages. It shows Latin, Greek and
   Cyrillic text, and says so when a register has text that it cannot show.
@@ -271,6 +276,26 @@ cd frontend
 npm run lint
 npm run test
 npm run build
+```
+
+The sentences of the page are in `frontend/src/locales`, one file for each
+language. `en.json` is the source and is part of the script; the page asks for
+another file when its language is chosen. The unit tests compare every file
+with the English one, and fail when the source of the page holds a sentence
+that is not an entry of `en.json`.
+
+One CI job goes through the main views of the built page in Chromium, in each
+language, and keeps a picture of each one as the artifact
+`page-in-each-language`. To run it here, install the `browser` group of the
+backend and the browser it names:
+
+```bash
+cd frontend
+VITE_PUBLIC_DEMO=true npm run build
+cd ../backend
+uv sync --locked --extra dev --group browser
+uv run playwright install chromium
+PAGE_BROWSER_REQUIRED=1 uv run pytest -m browser
 ```
 
 ## Dependencies
@@ -531,6 +556,11 @@ localStorage.
   window, and saved mappings that long after they were last saved; the public
   demo runs with 30 minutes. The default of `0` keeps both until the operator
   deletes them.
+- The single-container image takes two build arguments for a notice above the
+  page. `VITE_PUBLIC_DEMO=true` shows the notice of a public demo, which the
+  page writes in the language of the reader with the minutes of
+  `EAV_DEMO_RETENTION_MINUTES`; `fly.toml` sets it. `VITE_DEMO_NOTICE` shows a
+  sentence of your own instead, as you wrote it, in every language.
 - A saved mapping stores the name it was given and the headers it maps, with the
   scope of the runs. An owner can keep 50.
 - Asset registers can reveal operational infrastructure. Access control,

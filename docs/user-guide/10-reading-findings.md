@@ -105,7 +105,8 @@ in one edit.
 ## Searching
 
 The search box matches text anywhere in a finding — severity, rule, row number,
-asset tag, field, value, message, or suggestion — case-insensitively.
+asset tag, field, value, message, or suggestion — case-insensitively. A severity
+is found by the word that the page shows in your language, and by the English one.
 
 Useful things to type:
 
