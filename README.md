@@ -62,10 +62,7 @@ without a real register.
 
 ## Product preview
 
-![The result of a sample register: a score of 58.2, 7 errors and 5 warnings, and the first findings with their rows, values and suggestions](assets/screenshots/validation.jpg)
-
-The picture is of version 0.3.0. A result now starts with whether the register
-can be accepted, and the score has no word beside it.
+![The result of a sample register: it cannot be accepted, because the rules found 7 errors; below that, a score of 58.2, 17 rows, 7 errors and 5 warnings, and the first three findings with their rows, values and suggestions](assets/screenshots/validation.jpg)
 
 ## Architecture
 

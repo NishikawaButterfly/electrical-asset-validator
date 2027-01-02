@@ -11,21 +11,39 @@ responses.
 | Cap | Default | Message |
 |-----|---------|---------|
 | One uploaded file | 10 MB | `Each file must be no larger than 10 MB.` |
-| The whole request | file cap + 1 MB | `The multipart request body is too large for this upload route.` |
+| The whole request | file cap + 1 MB; for a comparison, two file caps + 1 MB | `The multipart request body is too large for this upload route.` |
 
 The first is the one you will see: a 10.4 MB register was refused with it. The
 second comes from a guard further out and appears with a much larger file — an
-11.5 MB upload triggered it instead. Both are HTTP 413 and both mean the same
-thing to you.
+11.5 MB upload triggered it instead. For a comparison that guard counts both files
+together: two files of 10 MB each were accepted, and two of 10.6 MB each triggered
+it. Both are HTTP 413 and both mean the same thing to you.
 
 The file cap is set per deployment. The public demo runs with **2 MB**. Ask your
 operator what yours is; nothing in the page displays it.
 
-**If your register is too big:** it is almost certainly XLSX. The same data as
-CSV is a fraction of the size — a 50,000-row register saved as CSV is under
-2.5 MB. Otherwise split it by building or by board and validate the parts,
-accepting that panel references crossing the split will report as unknown
-(chapter [6](06-running-a-validation.md)).
+**If your file is too big:** it probably holds more than the register. Four
+registers of 50,000 rows, the most that is accepted, with only the nine columns,
+took 3.2 to 6.7 MB as CSV and 1.6 to 2.4 MB as XLSX. All of them fit under 10 MB,
+and the XLSX was the smaller one each time, because it is compressed. Long text can
+take a CSV over the limit with nothing to remove: with names and locations of about
+60 characters, and long tags and circuit references, 50,000 rows took 12.5 MB as
+CSV, which was refused, and 4.2 MB as XLSX, which was accepted. Save such a CSV as
+XLSX, or split it.
+
+- **A workbook can carry other things:** other sheets, pictures, formatting, or a
+  used range much larger than the data. A register of 5,000 rows took 0.2 MB as a
+  workbook of its own, and 10.6 MB with one large picture on a second sheet. Copy
+  only the cells of the register into a new workbook.
+- **Extra columns count too**, although no rule checks what is in them. With twelve
+  more columns of text, a register of 50,000 rows took 12.1 MB as CSV, which was
+  refused, and 6.9 MB as XLSX, which was accepted. Remove the columns outside the
+  nine, or save the CSV as XLSX.
+- **Where the limit is lower**, as on the public demo with its 2 MB, a large
+  register can be over it with nothing to remove: the four above were all over it
+  as CSV, and two of them as XLSX. Split it by building or by board and validate
+  the parts, accepting that panel references crossing the split will report as
+  unknown (chapter [6](06-running-a-validation.md)).
 
 ## Rows, columns, and cells
 

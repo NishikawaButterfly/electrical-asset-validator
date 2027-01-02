@@ -232,12 +232,12 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
 
 ```json
 {
-  "id": "172a802e-322c-40fc-952e-7be300df89c4",
+  "id": "ddfcb3c6-6505-4bc3-b465-efaea0e855ae",
   "name": "Block C",
   "mapping": {"Tag": "asset_tag", "Panel": "panel_tag", "Voltage (V)": "voltage_v", "Power (kW)": "power_kw"},
   "panel_types": [],
-  "created_at": "2026-12-26T20:05:00.183035Z",
-  "updated_at": "2026-12-26T20:05:00.183035Z"
+  "created_at": "2027-01-02T06:59:26.648487Z",
+  "updated_at": "2027-01-02T06:59:26.648487Z"
 }
 ```
 

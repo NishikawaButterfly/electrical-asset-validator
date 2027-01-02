@@ -124,8 +124,8 @@ file clears it.
 A progress banner reads **Validating your asset register**, both tabs and the
 button are disabled, and the result appears below when the server answers. There
 is no cancel button; a validation of a large register runs to completion. In
-practice this is quick — a 50,000-row file is well within the limits the software
-imposes on itself, and the whole thing happens inside a single request.
+practice this is quick: a file may have at most 50,000 rows, and the whole thing
+happens inside a single request.
 
 When it finishes the page scrolls to the results. For screen readers it announces
 whether the register can be accepted, and then the score.

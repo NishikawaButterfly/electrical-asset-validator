@@ -34,10 +34,11 @@ Every one of those numbers came from a run.
 
 ## What follows from the arithmetic
 
-**The score is a density, not a count.** Six errors in 22 rows scores 72.7; six
-errors in 220 rows would score 97.3. That is the intended behaviour — it lets you
-compare a 50-row register with a 5,000-row one — but it means a good score does
-not mean a clean file. **Always read the error count as well as the score.**
+**The score is a density, not a count.** Six errors and four warnings in 22 rows
+score 72.7; the same in 220 rows score 97.3. That is the intended behaviour — it
+lets you compare a 50-row register with a 5,000-row one — but it means a good
+score does not mean a clean file. **Always read the error count as well as the
+score.**
 
 **Small files swing violently.** The 10-point floor means a one-row file with one
 error scores **20.0**, and a one-row file with two warnings scores **40.0**.
@@ -70,7 +71,7 @@ manage a handover by score alone.
 - **It is not an engineering judgement.** No rule behind it knows anything about
   electrical engineering; see chapter [8](08-errors-and-warnings.md).
 - **It is not comparable across versions of the software.** Rules get added.
-  A file that scored 58.2 on version 0.3.0 may score differently on a later
+  A file that scored 58.2 on version 0.4.0 may score differently on a later
   release. If you are tracking a score over months, record the version alongside
   it — the result and both reports show the one that made the run.
 - **It is not a completeness check.** Nothing knows how many assets *should* be

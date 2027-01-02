@@ -70,10 +70,10 @@ the new. From the sample pair:
 
 | Asset | Field | Before | After | What it probably means |
 |-------|-------|--------|-------|------------------------|
+| `DB-001` | `voltage_v` | `400` | `415` | Almost certainly a data correction, not a change to the installation |
 | `MTR-001` | `power_kw` | `18.5` | `22` | The pump was replaced, or the rating was corrected |
 | `MTR-002` | `status` | `standby` | `active` | The duty/standby pair was swapped |
 | `UPS-001` | `status` | `active` | `decommissioned` | Taken out of service, kept in the record |
-| `DB-001` | `voltage_v` | `400` | `415` | Almost certainly a data correction, not a change to the installation |
 
 The software says what changed. It has no opinion on which of these matters, and
 they are shown in one flat list. A `status` change from `active` to

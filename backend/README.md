@@ -90,9 +90,15 @@ requests and unrecognized multipart fields.
 - `POST /api/v1/comparisons` with multipart fields `before_file` and
   `after_file`, and optionally `mapping`, or `before_mapping` and
   `after_mapping`
+- `GET /api/v1/comparisons`
 - `GET /api/v1/comparisons/{id}`
+- `GET /api/v1/comparisons/{id}/report.xlsx`
+- `GET /api/v1/comparisons/{id}/report.pdf`
+- `POST /api/v1/inspections` with multipart field `file`; the answer has its
+  headers and the canonical fields that they match
 - `GET /api/v1/mappings`
-- `POST /api/v1/mappings` with JSON: `name`, `mapping`, and optionally `replace`
+- `POST /api/v1/mappings` with JSON: `name`, `mapping`, and optionally
+  `panel_types` and `replace`
 - `DELETE /api/v1/mappings/{id}`
 
 Each `GET` route also takes `HEAD`, with the same checks, and answers it without the

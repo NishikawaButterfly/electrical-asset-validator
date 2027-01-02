@@ -9,7 +9,7 @@ showing the total. Seven columns:
 
 | Column | What is in it |
 |--------|---------------|
-| **Severity** | `Error`, `Warning`, or `Information`, colour-coded |
+| **Severity** | `Error`, `Warning`, or `Info`, colour-coded |
 | **Rule** | The rule name, with the field it applies to underneath |
 | **Row** | The line number in your file, or a dash for findings about the file as a whole |
 | **Asset** | The asset tag from that row, or a dash when the tag itself is missing |

@@ -80,9 +80,10 @@ Column 'commissioning_date' is not part of the canonical schema.
 Column 'voltage_(v)' is not part of the canonical schema.
 ```
 
-**Why it matters.** It usually does not. Extra columns are ignored and cost
-nothing — a register with two of them scored 100. Its real use is as a check on a
-mapping: `voltage_(v)` appearing here means the header `Voltage (V)` was not
+**Why it matters.** It usually does not. No rule checks what is in an extra column,
+and the score does not change — a register with two of them scored 100. They do add
+to the size of the file (chapter [19](19-limits.md#file-size)). Its real use is as a
+check on a mapping: `voltage_(v)` appearing here means the header `Voltage (V)` was not
 mapped and `voltage_v` is missing.
 
 **How to fix.** Nothing, unless the column should have been mapped. Note that
@@ -212,8 +213,8 @@ pasted into the tag column, or several concatenated fields. It is also the
 boundary the comparison enforces, which refuses a file with an over-long tag.
 
 **How to fix.** Shorten the tag, and check whether the tag column has been
-loaded with something that belongs in `asset_name`. A tag this long fails the
-format rule as well, so expect two errors on the row.
+loaded with something that belongs in `asset_name`. A description has spaces and
+small letters, which fail the format rule as well, so expect two errors on the row.
 
 ---
 
