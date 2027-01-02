@@ -1,3 +1,4 @@
+import { useLanguage, type TextKey } from "../i18n/language";
 import type { ValidationResult } from "../types/api";
 import {
   clampQualityScore,
@@ -30,7 +31,17 @@ interface ValidationResultsProps extends ReportDownload {
   onNamePanelType?: (type: string) => void;
 }
 
-function scoreTone(score: number): string {
+type ScoreTone = "excellent" | "good" | "attention" | "critical";
+
+// The page names the band of a score itself: the API gives the number alone.
+const SCORE_NAMES: Record<ScoreTone, TextKey> = {
+  excellent: "result.score.excellent",
+  good: "result.score.good",
+  attention: "result.score.attention",
+  critical: "result.score.critical",
+};
+
+function scoreTone(score: number): ScoreTone {
   if (score >= 90) return "excellent";
   if (score >= 75) return "good";
   if (score >= 50) return "attention";
@@ -46,7 +57,9 @@ export function ValidationResults({
   namedPanelTypes = [],
   onNamePanelType,
 }: ValidationResultsProps) {
-  const score = formatQualityScore(result.quality_score);
+  const language = useLanguage();
+  const { t } = language;
+  const score = formatQualityScore(result.quality_score, language);
   const visualScore = clampQualityScore(result.quality_score);
   const tone = scoreTone(visualScore);
 
@@ -58,17 +71,24 @@ export function ValidationResults({
       >
         <div className="result-overview__heading">
           <div>
-            <p className="eyebrow">Validation complete</p>
-            <h2 id="validation-results-title">{result.filename}</h2>
-            <p>Completed {formatDate(result.created_at)}</p>
-            <p>{describeRun(result)}</p>
-            <p>{describePanelTypes(result.panel_types)}</p>
+            <p className="eyebrow">{t("result.eyebrow")}</p>
+            <h2 id="validation-results-title">
+              {/* The name of a file keeps its own direction and the place of a heading. */}
+              <bdi>{result.filename}</bdi>
+            </h2>
+            <p>
+              {t("result.completed", {
+                date: formatDate(result.created_at, language),
+              })}
+            </p>
+            <p>{describeRun(result, language)}</p>
+            <p>{describePanelTypes(result.panel_types, language)}</p>
             {before && (
               <p>
-                Before {before.type} was named: quality score{" "}
-                {formatQualityScore(before.qualityScore)} out of 100 with{" "}
-                {before.issueCount.toLocaleString()}{" "}
-                {before.issueCount === 1 ? "issue" : "issues"}.
+                {language.plural("result.before", before.issueCount, {
+                  type: before.type,
+                  score: formatQualityScore(before.qualityScore, language),
+                })}
               </p>
             )}
           </div>
@@ -80,8 +100,9 @@ export function ValidationResults({
         <div className="score-layout">
           <article className={`score-card score-card--${tone}`}>
             <div
-              aria-label={`Quality score: ${score} out of 100`}
+              aria-label={t("result.score.spoken", { score })}
               className="score-ring"
+              dir="ltr"
               style={{ "--score": `${visualScore * 3.6}deg` } as React.CSSProperties}
             >
               <div>
@@ -90,41 +111,36 @@ export function ValidationResults({
               </div>
             </div>
             <div>
-              <span className="score-card__label">Quality score</span>
-              <strong>
-                {tone === "excellent"
-                  ? "Excellent"
-                  : tone === "good"
-                    ? "Good"
-                    : tone === "attention"
-                      ? "Needs attention"
-                      : "Action required"}
-              </strong>
-              <p>Calculated by the validation service from this file.</p>
+              <span className="score-card__label">{t("result.score.label")}</span>
+              <strong>{t(SCORE_NAMES[tone])}</strong>
+              <p>{t("result.score.text")}</p>
             </div>
           </article>
 
           <div className="metrics-grid">
             <MetricCard
-              hint={`${result.metrics.valid_rows.toLocaleString()} valid`}
-              label="Rows checked"
+              hint={language.plural(
+                "result.metric.rows.valid",
+                result.metrics.valid_rows,
+              )}
+              label={t("result.metric.rows")}
               value={result.metrics.total_rows}
             />
             <MetricCard
-              hint="Require correction"
-              label="Errors"
+              hint={t("result.metric.errors.hint")}
+              label={t("result.metric.errors")}
               tone="negative"
               value={result.metrics.error_count}
             />
             <MetricCard
-              hint="Need review"
-              label="Warnings"
+              hint={t("result.metric.warnings.hint")}
+              label={t("result.metric.warnings")}
               tone="warning"
               value={result.metrics.warning_count}
             />
             <MetricCard
-              hint="Informational"
-              label="Information"
+              hint={t("result.metric.information.hint")}
+              label={t("result.metric.information")}
               tone="info"
               value={result.metrics.info_count}
             />

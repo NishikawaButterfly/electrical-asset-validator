@@ -1,8 +1,6 @@
 import { ApiError } from "../api/client";
+import { ENGLISH, type PageLanguage } from "../i18n/language";
 import type { ValidationIssue } from "../types/api";
-
-// The label of the reports, in services/reports.py of the backend.
-const LABEL = "Panel types named";
 
 /** Return the types of the field, which has one on each line. */
 export function parsePanelTypes(text: string): string[] {
@@ -25,10 +23,17 @@ export function panelTypeKey(type: string): string {
   return type.trim().split(/\s+/).join(" ").toLowerCase().replace(/[- ]/g, "_");
 }
 
-/** State the panel types of a run as its reports state them. */
-export function describePanelTypes(types: string[] | null | undefined): string {
-  if (!types) return `${LABEL}: not recorded`;
-  return `${LABEL}: ${types.join(", ") || "none"}`;
+/**
+ * State the panel types of a run. In English the words are those of the reports, in
+ * services/reports.py of the backend.
+ */
+export function describePanelTypes(
+  types: string[] | null | undefined,
+  language: PageLanguage = ENGLISH,
+): string {
+  if (!types) return language.t("run.panelTypes.unrecorded");
+  if (types.length === 0) return language.t("run.panelTypes.none");
+  return language.t("run.panelTypes", { types });
 }
 
 /**
