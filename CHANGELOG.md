@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A word of a message or of a suggestion that is wider than its column of the
   findings table breaks inside the column. It ran over the next one.
+- In a window of up to 520 pixels, a score with a decimal stays inside its ring. Its
+  `/ 100` ran over the ring, which was drawn smaller there.
 - The Excel report of a large register no longer takes minutes. Its time grew with the
   square of the rows, and now it grows in proportion: on one laptop, 50,000 rows went from
   442 seconds to 9. (#101)

@@ -2222,16 +2222,6 @@ footer span:first-child {
     flex-direction: column;
   }
 
-  .score-ring {
-    width: 92px;
-    height: 92px;
-  }
-
-  .score-ring::before {
-    width: 72px;
-    height: 72px;
-  }
-
   .metrics-grid {
     grid-template-columns: 1fr;
   }

@@ -1224,6 +1224,8 @@ def test_nothing_of_a_result_leaves_its_box_in_the_narrowest_window(
         assert page.locator(".recent-item .decision-pill").count() == len(DECISIONS)
         assert page.evaluate(LEAVES_ITS_BOX) == []
         assert page.evaluate(OVERFLOW)["past"] == []
+        found = page.evaluate(ROOM)
+        assert found["score"] <= found["ring"], "The score runs over its ring."
         keep_picture(page, ".result-overview", pictures / code / "result-error-320.png")
         keep_picture(page, ".recent-panel", pictures / code / "recent-runs-decisions-320.png")
         screen.assert_quiet()
