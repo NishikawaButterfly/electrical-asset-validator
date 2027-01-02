@@ -66,7 +66,9 @@ beyond row 250,000. Blank CSV lines are ignored while subsequent findings
 retain their original source row numbers. Validation output is capped at
 10,000 finding details: 9,999 findings and a notice, and a list that is cut
 keeps errors before warnings. Summary metrics, invalid-row counts, and the
-quality score still account for all detected findings. The search for typos makes at
+quality score still account for all detected findings. `can_be_accepted` is
+`true` exactly when `error_count` is 0, and the score plays no part in it. It is
+derived from the stored count and is not a column. The search for typos makes at
 most 250,000 comparisons, and the result says how many values it did not get
 to. Comparisons of two revisions that would exceed 10,000 detailed changes are
 rejected with a clear error.

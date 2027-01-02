@@ -17,11 +17,14 @@ you can attach to the handover rather than a conversation you half remember.
 
 ## What one run gives you
 
-1. **A quality score** out of 100 — a single number to put in a status report.
+1. **A decision** — whether the register can be accepted, which it can when no
+   error was found. Chapter [8](08-errors-and-warnings.md) explains what that does
+   and does not mean.
+2. **A quality score** out of 100 — a single number to put in a status report.
    Chapter [7](07-quality-score.md) explains what it does and does not mean.
-2. **A finding list** — one line per problem, each with the source row, the
+3. **A finding list** — one line per problem, each with the source row, the
    field, a severity, and where possible a suggested corrected value.
-3. **Two exports** — a PDF for the meeting, an Excel workbook for the person
+4. **Two exports** — a PDF for the meeting, an Excel workbook for the person
    doing the corrections.
 
 A second mode compares two revisions of the same register and reports which
@@ -74,7 +77,7 @@ A typical first use, start to finish:
 2. Open the web page and select the file (chapter [4](04-uploading.md)).
 3. If the headers are not the canonical names, map them
    (chapter [5](05-column-mapping.md)).
-4. Run the validation and read the score and counts
+4. Run the validation and read the decision and the counts
    (chapter [6](06-running-a-validation.md)).
 5. Work through the findings, filtering to errors first
    (chapter [10](10-reading-findings.md)).

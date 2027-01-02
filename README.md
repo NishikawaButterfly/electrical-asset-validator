@@ -40,6 +40,9 @@ verification.
   contract: required fields, duplicate tags, formats, and numeric ranges.
 - Errors and warnings come with the row and field they refer to, and with the
   value that the rule rejected.
+- A result says first whether the register can be accepted, which is when no
+  error was found, whatever its score. The page, its history, the API and both
+  reports say the same.
 - Compare two revisions to get added, removed, and modified assets, plus
   field-level change details keyed by `asset_tag`.
 - Past validations stay retrievable through a versioned API.
@@ -60,6 +63,9 @@ without a real register.
 ## Product preview
 
 ![The result of a sample register: a score of 58.2, 7 errors and 5 warnings, and the first findings with their rows, values and suggestions](assets/screenshots/validation.jpg)
+
+The picture is of version 0.3.0. A result now starts with whether the register
+can be accepted, and the score has no word beside it.
 
 ## Architecture
 
@@ -130,7 +136,8 @@ finding details: 9,999 findings and a notice. Its metrics and quality score
 still count every finding. A list that is cut keeps errors before warnings, and
 warnings before information, and is in that order. Its last detail is the
 notice, which says how many findings of each severity were found and how many
-are listed. The search for typos
+are listed. The decision at the top of the result gives both numbers for the
+errors. The search for typos
 makes at most 250,000 comparisons, and the result says how many values it did
 not get to. A comparison of two revisions is rejected when it would produce
 more than 10,000 added, removed, or field-change details. Blank CSV lines are

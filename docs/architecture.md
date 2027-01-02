@@ -138,6 +138,9 @@ explicitly.
 
 Rules run only in the backend so browser behavior cannot diverge from API
 results or generated reports. Rule identifiers are stable integration points.
+Whether a register can be accepted is such a rule: the API answers it as
+`can_be_accepted`, from the stored count of errors, and the page and both reports
+show that answer.
 
 ### The rejected value is stored with its finding
 

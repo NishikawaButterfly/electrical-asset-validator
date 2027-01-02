@@ -18,20 +18,46 @@ Validation is deterministic. The same file, uploaded again to the same version,
 produces the same score and the same findings in the same order. That is what
 makes a report worth attaching to a handover.
 
+## Reading the decision
+
+The result starts with one statement: whether the register can be accepted. For
+`sample-data/invalid-register.csv` it reads:
+
+> **Cannot be accepted**
+> The rules found 7 errors. Correct them and validate the file again.
+
+**A register can be accepted exactly when the validation found no error.** The
+warnings and the score play no part in it. The statement has an icon and a sentence
+that says what it rests on:
+
+| What was found | The statement | The sentence under it |
+|----------------|---------------|-----------------------|
+| At least one error | **Cannot be accepted** | How many errors there are, and to correct them and validate again |
+| No error, but at least one warning | **Can be accepted**, as a caution | How many warnings there are, and to review them before you accept the register |
+| No error and no warning | **Can be accepted** | That this does not prove that the register is right |
+
+It is no approval of the register. It says that the rules found nothing that blocks
+it, and accepting it is still up to you. Such a register may still hold warnings
+that are usually real problems, such as a supply loop of several boards: read the
+warnings first (chapter [8](08-errors-and-warnings.md#warnings)).
+
+When the list of findings is cut, a second sentence says how many errors were found
+and how many of them are listed (chapter [19](19-limits.md)).
+
 ## Reading the summary
 
-Uploading `sample-data/invalid-register.csv` gives:
+Below the decision, the same file gives:
 
 | Panel | Shows | For this file |
 |-------|-------|---------------|
-| Quality score | The score, out of 100, with a word | **58.2** — Needs attention |
+| Quality score | The score, out of 100 | **58.2** |
 | Rows checked | Data rows read, and how many are clean | **17**, `12 valid` |
 | Errors | Findings that block (chapter [8](08-errors-and-warnings.md)) | **7** |
 | Warnings | Findings that need judgement | **5** |
 | Information | Observations that cost nothing | **0** |
 
-Above them is the source filename, the completion time in your local time zone,
-and a line that names the run as the PDF report does:
+Above the decision is the source filename, the completion time in your local time
+zone, and a line that names the run as the PDF report does:
 `Run at 2026-08-14 15:10 UTC, software version 0.3.0`. To
 the right, **Download Excel** and **Download PDF** (chapters
 [15](15-xlsx-report.md) and [14](14-pdf-report.md)).
@@ -56,26 +82,19 @@ is untrusted and valid rows becomes **0** regardless of what the rows contain.
 The unmapped case-study register in chapter [5](05-column-mapping.md) reports 22
 rows and 0 valid.
 
-### The word next to the score
+### The score is not the decision
 
-The page picks it from the score alone:
-
-| Score | Word |
-|-------|------|
-| 90 and above | Excellent |
-| 75 to 89.9 | Good |
-| 50 to 74.9 | Needs attention |
-| Below 50 | Action required |
-
-It is a colour cue, not an assessment. A register with one error in 500 rows
-scores well above 90 and reads "Excellent" while still containing a duplicate
-tag that will break the next comparison. Read the error count, not the adjective.
+The score stands below the decision as a number, in one colour whatever its value.
+A register of 1,000 rows in which one board names itself as its panel scores 99.9,
+and it cannot be accepted. Chapter [7](07-quality-score.md) explains what the
+number is good for.
 
 ## What a clean run looks like
 
 `sample-data/revision-a.csv` gives:
 
-- Quality score **100**, Excellent
+- **Can be accepted**: the rules found no error and no warning
+- Quality score **100**
 - Rows checked **15**, `15 valid`
 - Errors **0**, Warnings **0**, Information **0**
 - The findings table is replaced by **No issues were reported**
@@ -111,6 +130,7 @@ The response is HTTP 201 and the complete result:
   "created_at": "2026-08-14T15:10:31.402816Z",
   "software_version": "0.3.0",
   "quality_score": 58.2,
+  "can_be_accepted": false,
   "panel_types": [],
   "metrics": {
     "total_rows": 17,
@@ -129,6 +149,10 @@ The response is HTTP 201 and the complete result:
   }
 }
 ```
+
+`can_be_accepted` is `true` exactly when `error_count` is 0. It is the decision at
+the top of the page, and each entry of the history has it too, also for a run that
+an earlier version made.
 
 Two of those metrics only differ on very large results:
 

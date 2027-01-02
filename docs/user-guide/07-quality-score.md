@@ -5,6 +5,10 @@
 The score is the one number that leaves the tool and ends up in a status report,
 so it is worth understanding exactly.
 
+It does not decide whether a register can be accepted. The result says that first
+and apart from the score: a register can be accepted exactly when no error was
+found (chapter [6](06-running-a-validation.md#reading-the-decision)).
+
 ## How it is computed
 
 1. Each error costs **8 penalty points**. Each warning costs **3**. Information
@@ -42,8 +46,9 @@ Below about ten rows the score says more about the file's size than its quality.
 **100 means no errors and no warnings.** Because any error or warning caps the
 score at 99.9, you never have to wonder whether a 100 is a rounded 99.96. A
 701-row register with a single `Active` where `active` was expected scored
-**99.9**, not 100. If you need a bright line for handover, "score is exactly 100"
-is a meaningful one; "score above 95" is not.
+**99.9**, not 100. So "score is exactly 100" has a clear meaning, no error and no
+warning, and "score above 95" has none. Neither is the decision: the result states
+that above the score.
 
 **Zero has two different meanings.** A register that is structurally broken — a
 canonical column missing — is set to 0 directly. A register whose findings simply
@@ -78,8 +83,12 @@ manage a handover by score alone.
 
 A defensible way to use the number, given all of the above:
 
-- Treat **errors = 0** as the acceptance gate, not a score threshold. Chapter
+- Take the decision from the result and not from a score threshold. **Can be
+  accepted** means that the validation found no error. Chapter
   [8](08-errors-and-warnings.md) explains why that line is the meaningful one.
+- Do not read it as an approval. A register that can be accepted may still hold
+  warnings that are usually real problems, such as a supply loop of several boards,
+  and the score does not tell you which ones it holds.
 - Use the score to track **progress between revisions** of the same register,
   where the row count is roughly stable and the number therefore means something
   comparable.

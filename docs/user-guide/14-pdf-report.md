@@ -31,26 +31,32 @@ Landscape A4. Top to bottom:
 2. **One identification line** — `Source: invalid-register.csv    Validation ID:
    0a0b7205-fa0b-44be-b575-9bcb44fb51af`. When the report has characters that
    it cannot show, a note about them follows
-   ([Which scripts it shows](#which-scripts-it-shows)). The next line names the
-   panel types that the register named for itself (chapter
+   ([Which scripts it shows](#which-scripts-it-shows)).
+3. **Whether the register can be accepted**, in bold, with what that rests on
+   (chapter [6](06-running-a-validation.md#reading-the-decision)):
+   `Cannot be accepted: the rules found 7 errors.` A register without an error reads
+   `Can be accepted: the rules found no error and 5 warnings.` When the list of
+   findings is cut, the line goes on with the two numbers of errors:
+   `Errors found: 12,000. Errors listed: 9,999.`
+4. **The panel types** that the register named for itself (chapter
    [3](03-preparing-a-register.md#getting-the-panel-hierarchy-right)):
    `Panel types named: MCC, DB`, or `none`, or `not recorded` for a run made
    before they were stored.
-3. **The summary table**, six columns across:
+5. **The summary table**, six columns across:
 
    | Quality score | Rows | Valid rows | Errors | Warnings | Information |
    |---|---|---|---|---|---|
    | 58.2 | 17 | 12 | 7 | 5 | 0 |
 
-4. **A heading, `Findings`,** followed by one note:
+6. **A heading, `Findings`,** followed by one note:
 
    > Long values are truncated in this PDF for readability; the XLSX report
    > preserves the accepted source values.
 
-5. **The findings table** — eight columns: Severity, Rule, Row, Asset tag, Field,
+7. **The findings table** — eight columns: Severity, Rule, Row, Asset tag, Field,
    Value, Message, Suggestion. Every finding, in the same order as the screen
    (chapter [10](10-reading-findings.md)), one row each.
-6. **The last line** — see [below](#the-last-line-of-each-page).
+8. **The last line** — see [below](#the-last-line-of-each-page).
 
 For `invalid-register.csv` the whole report is a single page.
 
@@ -58,8 +64,8 @@ For `invalid-register.csv` the whole report is a single page.
 
 When the findings do not fit, the table continues onto further pages and **the
 column headings repeat at the top of each one**, so a page pulled out of a bundle
-is still readable. The last line is on each page too. The title, summary, and
-note appear on page 1 only. A validation with 150 findings produced an eight-page
+is still readable. The last line is on each page too. The title, decision, summary,
+and note appear on page 1 only. A validation with 150 findings produced an eight-page
 report.
 
 ## The last line of each page
@@ -125,11 +131,13 @@ printed over the letter, and may touch a capital.
 
 ## A clean register
 
-The summary table is the same, and the findings table is replaced by one line:
+The line with the decision reads
+`Can be accepted: the rules found no error and no warning.` The summary table is the
+same, and the findings table is replaced by one line:
 
 > No issues were found.
 
-`revision-a.csv` produces a two-paragraph, one-page PDF — which is exactly the
+`revision-a.csv` produces a short, one-page PDF — which is exactly the
 document you want to attach to a handover when the register is clean.
 
 ## The report of a comparison
@@ -164,7 +172,8 @@ Read this list before you rely on the PDF as evidence.
 - **No register data beyond the findings.** Each finding shows the value that its
   rule rejected, such as `-230`, and not the rest of the row. To see the register,
   use the Excel report's Data sheet.
-- **No signature, approval, or sign-off block.**
+- **No signature, approval, or sign-off block.** `Can be accepted` says that the
+  rules found no error, and not that somebody accepted the register.
 
 ## When to use the PDF rather than the Excel report
 

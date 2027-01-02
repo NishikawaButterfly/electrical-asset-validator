@@ -50,9 +50,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   start the server adds a column for it to the database. (#29)
 - The history of the page lists comparisons next to validations, under **Recent
   runs**, and opens either. The API lists them at `GET /comparisons`. (#29)
+- The result of a validation says first whether the register can be accepted: it
+  can exactly when the validation found no error, whatever its score and its
+  warnings. The page shows the decision above the score, with what it rests on, and
+  before the score of each run in the recent runs. A register without an error that
+  still has a warning says so, and does not look like a success. When the list of
+  findings is cut, the same place says how many errors were found and how many are
+  listed. Both reports have this too: the PDF in a line under the source, the
+  workbook in the rows `Can be accepted` and `Errors listed` of the Summary sheet.
+  (#114)
+- Each answer of a validation and each summary of `GET /api/v1/validations` has the
+  boolean `can_be_accepted`. It comes from the stored count of errors, so a run
+  that an earlier version made has it too. (#114)
 
 ### Changed
 
+- The score has no word and no colour that judges it. `Excellent`, `Good`,
+  `Needs attention` and `Action required` are gone from the page: a register of
+  1,000 rows with an error could score 99.9 and read `Excellent`. (#114)
+- Rows of the Summary sheet of a validation moved. `Can be accepted` stands between
+  `Created at` and `Quality score`, and `Errors listed` after `Errors`. So the rows
+  from `Quality score` to `Errors` stand one row lower, and `Warnings`, `Information`
+  and `Software version` two rows lower. Read a value by the name of its row and not
+  by its position. (#114)
 - The public demo takes its notice from the page, with `VITE_PUBLIC_DEMO` in
   `fly.toml`, and no longer as a sentence of the build. `VITE_DEMO_NOTICE` still
   shows a sentence of whoever runs an installation, as it is written.

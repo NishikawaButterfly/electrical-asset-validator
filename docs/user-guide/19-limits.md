@@ -58,10 +58,16 @@ A 6,001-row register with two warnings on every row produced:
 | Warnings counted | **12,000** |
 | Finding details returned | **10,000** |
 | Truncated | **yes** |
+| The decision | **Can be accepted** — no error was found, and the warnings need a review |
 | Quality score | **40.0** — computed from all 12,000 |
 
-On the page, the badge changes from a total to `10,000 shown`, and a note
-appears above the table:
+On the page, the decision at the top of the result says how many errors were found
+and how many of them are in the list:
+
+> The list of findings is cut. Errors found: 0. Errors listed: 0.
+
+The badge changes from a total to `10,000 shown`, and a note appears above the
+table:
 
 > Showing a bounded set of 12,000 detected issues. Correct the listed findings
 > and run validation again.
@@ -85,12 +91,15 @@ notice. A list that fits stays in the order described in chapter
 show this same list, and neither report cuts it again.
 
 The notice gives the numbers that were found and the numbers that are listed.
+The decision of the page and of the PDF gives those of the errors, and the workbook
+has them in the rows **Errors** and **Errors listed** of its Summary sheet.
 When the two numbers of errors are equal, every error is in the list. When the
 errors alone are more than the list can hold, it lists the first of them and no
 warning. The findings about the run itself, `TYPO_CHECK_INCOMPLETE` and
 `UNNAMED_PANEL_TYPE`, are always listed, with the information.
 
-**What this means for you.** The score is trustworthy; the list is not complete.
+**What this means for you.** The decision and the score are trustworthy; the list is
+not complete.
 The search box and severity filter only see what was returned
 (chapter [10](10-reading-findings.md)), so an asset beyond the cut cannot be
 found by searching, and its absence proves nothing.

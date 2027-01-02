@@ -20,7 +20,7 @@ This is the working document. Three sheets.
 
 ## Sheet 1: Summary
 
-Two columns, `Metric` and `Value`, fourteen rows. For the mapped case-study
+Two columns, `Metric` and `Value`, sixteen rows. For the mapped case-study
 register:
 
 | Metric | Value |
@@ -28,6 +28,7 @@ register:
 | Validation ID | `b26a65a5-469f-49ce-bfb8-21675a200c34` |
 | Source file | `register-as-received.csv` |
 | Created at | `2026-08-14T15:05:51.933924Z` |
+| Can be accepted | `False` |
 | Quality score | `72.7` |
 | Total rows | `22` |
 | Valid rows | `16` |
@@ -35,19 +36,23 @@ register:
 | Returned issue details | `10` |
 | Issue details truncated | `False` |
 | Errors | `6` |
+| Errors listed | `6` |
 | Warnings | `4` |
 | Information | `0` |
 | Software version | `0.3.0` |
 | Panel types named | `none` |
 
-Three of these need a word. **Created at** is when the validation ran, in UTC, in
-full ISO form with a trailing `Z`. The PDF report shows the same time to the
+Some of these need a word. **Can be accepted** is `True` exactly when **Errors** is
+`0`, whatever the score and the warnings (chapter
+[6](06-running-a-validation.md#reading-the-decision)). **Created at** is when the
+validation ran, in UTC, in full ISO form with a trailing `Z`. The PDF report shows the same time to the
 minute (chapter [14](14-pdf-report.md#the-last-line-of-each-page)). **Software
 version** is the version that made the run, not the one that built the workbook;
 it says `not recorded` for a run made before the version was stored. **Issues**
 against **Returned issue details** differ only when a result was truncated; if
 **Issue details truncated** says `True`, the Issues sheet is incomplete and the
-counts above it are not (chapter [19](19-limits.md)).
+counts are not. **Errors listed** is the number of errors on the Issues sheet, so it
+is below **Errors** when some of them are not there (chapter [19](19-limits.md)).
 
 ## Sheet 2: Issues
 
