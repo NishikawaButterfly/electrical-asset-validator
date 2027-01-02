@@ -28,6 +28,7 @@ import unittest
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -101,6 +102,12 @@ WIDE = {"width": 1280, "height": 900}
 NARROW = {"width": 375, "height": 800}
 # The narrowest window that the page is laid out for.
 NARROWEST = {"width": 320, "height": 800}
+# Where the outcome of a run in the list of the runs stands below its file, and beside it from the
+# next pixel on.
+STACKED = 720
+# The widths at which the list of the runs is measured: the windows above, and both sides of each
+# width at which its layout changes.
+RECENT_WIDTHS = [320, 375, 520, 521, STACKED, STACKED + 1, 1280]
 TIMEOUT_MS = 10_000
 # The server of these tests keeps runs for this long and takes a megabyte for a file.
 RETENTION_MINUTES = 30
@@ -304,6 +311,70 @@ LEAVES_ITS_BOX = """
     }
   }
   return past;
+}
+"""
+
+# The heading of each panel with its text and its icon, and each run of the list: its name, the
+# parts of its outcome, and what stands at its end, which is the arrow or the sign that the run
+# is being opened. A start and an end are counted from the edge of the window where a line begins,
+# which is the right one in Arabic.
+RECENT_RUNS = """
+() => {
+  const width = document.documentElement.clientWidth;
+  const turned = document.documentElement.dir === "rtl";
+  const placed = (box) => ({
+    start: turned ? width - box.right : box.left,
+    end: turned ? width - box.left : box.right,
+    top: box.top,
+    bottom: box.bottom,
+  });
+  const place = (element) => placed(element.getBoundingClientRect());
+  const written = (element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range;
+  };
+  // The room of an element inside its padding.
+  const room = (element) => {
+    const style = getComputedStyle(element);
+    const box = place(element);
+    return {
+      ...box,
+      start: box.start + parseFloat(style.paddingInlineStart),
+      end: box.end - parseFloat(style.paddingInlineEnd),
+    };
+  };
+  const heading = (header) => ({
+    room: room(header),
+    block: place(header.firstElementChild),
+    text: placed(written(header.querySelector("h2")).getBoundingClientRect()),
+  });
+  const recent = document.querySelector(".recent-header");
+  const others = [...document.querySelectorAll(".panel__header")].filter(
+    (header) => header !== recent && header.querySelector("h2")
+  );
+  return {
+    heading: { ...heading(recent), icon: place(recent.querySelector("svg")) },
+    others: others.map(heading),
+    runs: [...document.querySelectorAll(".recent-item")].map((run) => {
+      const name = run.querySelector("strong");
+      const outcome = run.querySelector(".recent-item__meta");
+      const sign = outcome.lastElementChild;
+      const lines = [...written(name).getClientRects()].map((line) => Math.round(line.top));
+      return {
+        room: room(run),
+        name: place(name),
+        lines: new Set(lines).size,
+        outcome: room(outcome),
+        gap: parseFloat(getComputedStyle(outcome).columnGap),
+        parts: [...outcome.children]
+          .filter((part) => part !== sign)
+          .map((part) => ({ ...place(part), text: part.textContent })),
+        sign: place(sign),
+        points: getComputedStyle(sign).transform,
+      };
+    }),
+  };
 }
 """
 
@@ -1228,6 +1299,144 @@ def test_nothing_of_a_result_leaves_its_box_in_the_narrowest_window(
         assert found["score"] <= found["ring"], "The score runs over its ring."
         keep_picture(page, ".result-overview", pictures / code / "result-error-320.png")
         keep_picture(page, ".recent-panel", pictures / code / "recent-runs-decisions-320.png")
+        screen.assert_quiet()
+
+
+def heading_faults(found: dict[str, Any]) -> list[str]:
+    """What is wrong with the place of the heading of the recent runs, with its measures."""
+    wrong = []
+    heading = found["heading"]
+    room, block, icon = heading["room"], heading["block"], heading["icon"]
+    inset = heading["text"]["start"] - room["start"]
+    if abs(inset) > 1:
+        wrong.append(f"the heading starts {inset:.1f} px from its edge")
+    assert found["others"], "The page shows no other heading to compare with."
+    for other in found["others"]:
+        apart = inset - (other["text"]["start"] - other["room"]["start"])
+        if abs(apart) > 1:
+            wrong.append(f"the heading starts {apart:.1f} px after the heading of another panel")
+    middle = (icon["top"] + icon["bottom"]) / 2
+    if not block["top"] <= middle <= block["bottom"] or icon["start"] < block["end"]:
+        wrong.append(f"the icon is {middle - block['bottom']:.1f} px below the heading")
+    if abs(icon["end"] - room["end"]) > 1:
+        wrong.append(f"the icon ends {room['end'] - icon['end']:.1f} px before the edge")
+    return wrong
+
+
+def run_faults(found: dict[str, Any], width: int) -> list[str]:
+    """What is wrong with the places in each run of the list, with its measures."""
+    wrong = []
+    for number, run in enumerate(found["runs"], start=1):
+        name, parts, sign, room = run["name"], run["parts"], run["sign"], run["room"]
+        if run["lines"] != 1:
+            wrong.append(f"run {number}: the name takes {run['lines']} lines")
+        # The sign at the end stands on the first line of the run, or on the line of its
+        # decision, which is the first of the outcome. Beside the file it is the second.
+        middle = (sign["top"] + sign["bottom"]) / 2
+        lines = [parts[0]] if width > STACKED else [name, parts[0]]
+        if not any(line["top"] <= middle <= line["bottom"] for line in lines):
+            beside = [part["text"] for part in parts if part["top"] <= middle <= part["bottom"]]
+            below = middle - (parts[0]["top"] + parts[0]["bottom"]) / 2
+            wrong.append(
+                f"run {number}: the sign at the end is {below:.1f} px below the line of"
+                f" {parts[0]['text']!r}, beside {beside or 'nothing'}"
+            )
+        if abs(room["end"] - sign["end"]) > 1:
+            wrong.append(f"run {number}: the sign ends {room['end'] - sign['end']:.1f} px early")
+        for other in [name, *parts]:
+            if (
+                min(other["end"], sign["end"]) - max(other["start"], sign["start"]) > 0
+                and min(other["bottom"], sign["bottom"]) - max(other["top"], sign["top"]) > 0
+            ):
+                wrong.append(f"run {number}: the sign lies on {other.get('text', 'the name')!r}")
+        # The decision, the score and the count share a line as far as there is room for them.
+        for before, after in pairwise(parts):
+            needed = before["end"] + run["gap"] + after["end"] - after["start"]
+            if after["top"] >= before["bottom"] and needed + 0.5 <= run["outcome"]["end"]:
+                wrong.append(
+                    f"run {number}: {after['text']!r} is below {before['text']!r}, with"
+                    f" {run['outcome']['end'] - needed:.1f} px to spare beside it"
+                )
+    return wrong
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_list_of_the_runs_keeps_its_heading_and_its_arrows_in_place(
+    chromium: Browser, site: str, pictures: Path, tmp_path: Path, code: str
+) -> None:
+    """At each width the heading stands where the headings of the page do, and the arrow of a run
+    on its first line or on the line of its decision, and not below them."""
+    sentences(code)
+    long = "register of the electrical assets of the northern plant and of its pumping station"
+    before, after, refused = (
+        tmp_path / f"{long}, {end}.csv" for end in ("revision A", "revision B", "first survey")
+    )
+    before.write_bytes((SAMPLES / "revision-a.csv").read_bytes())
+    after.write_bytes((SAMPLES / "revision-b.csv").read_bytes())
+    refused.write_bytes(DECISIONS["error"][0].read_bytes())
+    with opened(chromium) as screen:
+        load(screen, f"{site}/?lang={code}")
+        page = screen.page
+        page.click("#compare-tab")
+        page.set_input_files("#before-file", str(before))
+        page.set_input_files("#after-file", str(after))
+        page.click("#compare-panel button[type=submit]")
+        page.wait_for_selector(".recent-item .comparison-pill")
+        page.click("#validate-tab")
+        for number, register in enumerate(
+            (refused, DECISIONS["warning"][0], DECISIONS["success"][0]), start=2
+        ):
+            validate(page, register)
+            page.wait_for_function(
+                "(count) => document.querySelectorAll('.recent-item').length === count",
+                arg=number,
+            )
+        wrong = []
+        for width in RECENT_WIDTHS:
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_function("(width) => window.innerWidth === width", arg=width)
+            if width <= 520:
+                keep_picture(page, ".recent-panel", pictures / code / f"recent-runs-{width}.png")
+            found = page.evaluate(RECENT_RUNS)
+            assert len(found["runs"]) == 4
+            faults = heading_faults(found) + run_faults(found, width)
+            # The arrow points to where the line of reading goes.
+            matrix = "matrix(-1, 0, 0, 1, 0, 0)" if LANGUAGES[code][1] == "rtl" else "none"
+            faults += [
+                f"an arrow has {run['points']}" for run in found["runs"] if run["points"] != matrix
+            ]
+            over = page.evaluate(OVERFLOW)
+            # A long name is cut at the end of its box, and its text goes on behind the cut.
+            faults += [f"{past}: past the window" for past in over["past"] if past != "bdi#."]
+            faults += page.evaluate(LEAVES_ITS_BOX)
+            if over["scroll"] > over["client"]:
+                faults.append(f"the page is {over['scroll']} px wide")
+            wrong += [f"{width} px: {fault}" for fault in faults]
+        assert not wrong, "\n" + "\n".join(wrong)
+        screen.assert_quiet()
+
+
+@pytest.mark.parametrize("code", ["zh-Hans", "ar"])
+def test_sign_of_a_run_that_is_being_opened_stands_where_its_arrow_was(
+    chromium: Browser, site: str, code: str
+) -> None:
+    sentences(code)
+    with opened(chromium, viewport=NARROWEST) as screen:
+        page = screen.page
+        # The sign turns. Where less motion is asked for it stands still and can be measured.
+        page.emulate_media(reduced_motion="reduce")
+        load(screen, f"{site}/?lang={code}")
+        validate(page, DECISIONS["warning"][0])
+        page.wait_for_selector(".recent-item")
+        held: list[Route] = []
+        page.route("**/api/v1/validations/*", held.append)
+        page.click(".recent-item")
+        page.wait_for_selector(".recent-item .mini-spinner")
+        wrong = run_faults(page.evaluate(RECENT_RUNS), NARROWEST["width"])
+        assert len(held) == 1
+        held[0].continue_()
+        page.wait_for_selector(".recent-item .mini-spinner", state="detached")
+        assert not wrong, "\n" + "\n".join(wrong)
         screen.assert_quiet()
 
 
