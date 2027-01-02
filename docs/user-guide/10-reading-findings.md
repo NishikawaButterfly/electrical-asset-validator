@@ -64,6 +64,10 @@ family in row order:
    possible typos, then a notice if some values were not checked for typos.
 7. The truncation notice, if there is one.
 
+A truncated result is sorted by severity first: errors, then warnings, then
+information, each in the order above, and the notice last
+(chapter [19](19-limits.md)).
+
 For `invalid-register.csv` that produces this order, and row 12 comes before rows
 17 and 18, which come before row 15:
 
@@ -123,7 +127,7 @@ Filter and search combine, and changing either returns you to page 1.
 
 ## Both act only on what was returned
 
-On a truncated result — more than 10,000 findings — the search box and the filter
+On a truncated result — more than 9,999 findings — the search box and the filter
 only see the findings that were sent to your browser. Searching for an asset that
 falls beyond the cut returns nothing, which does not mean the asset is clean. The
 banner above the table says so:

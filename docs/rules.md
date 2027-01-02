@@ -54,7 +54,7 @@ severity returned by the API is authoritative.
 | `MISSING_COLUMN` | error | One or more required contract columns are absent after header normalization. |
 | `UNEXPECTED_COLUMN` | info | The file contains a column outside the canonical contract. |
 | `DUPLICATE_ASSET_TAG` | error | The same trimmed, case-insensitive `asset_tag` occurs more than once. |
-| `FINDING_LIMIT_REACHED` | warning | The bounded result reached 10,000 returned details; metrics still count every detected finding, and listed corrections should be applied before revalidation. |
+| `FINDING_LIMIT_REACHED` | warning | The validation found more than 9,999 findings, so the result lists 9,999 of them and this notice as its last detail. Errors are kept before warnings, and warnings before information, and the list is in that order. The notice says how many findings of each severity were found and how many are listed; metrics still count every detected finding, and listed corrections should be applied before revalidation. |
 | `TYPO_CHECK_INCOMPLETE` | info | Some values were not checked for `POSSIBLE_TYPO`, which makes at most 250,000 comparisons per validation, on values of up to 128 characters. |
 
 ## Field-level rules
