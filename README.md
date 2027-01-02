@@ -420,6 +420,10 @@ All application routes are versioned below `/api/v1`.
 | `POST` | `/mappings` | Save a column mapping under a name (JSON) |
 | `DELETE` | `/mappings/{id}` | Delete a saved column mapping |
 
+A `HEAD` request to a `GET` route gets the answer of the `GET` without its body,
+after the same checks, also where the backend serves the page. On a route without
+`GET` it answers 405.
+
 `POST /validations` and `POST /comparisons` also accept an optional `mapping`
 form field: a JSON object of source headers to canonical fields. On a
 comparison it applies to both files. When their headers differ, send

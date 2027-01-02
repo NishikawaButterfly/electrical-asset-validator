@@ -81,6 +81,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A comparison shows a character that cannot be seen, such as a no-break space, as
   its escape, and keeps repeated spaces. Both values of such a change looked the
   same on the page. (#29)
+- A `HEAD` request to an address of the API that has a `GET` gets the status and the
+  headers of the `GET` without its body, after the same checks of the token, the owner
+  and the query. Version 0.3.0 answered 405 with the API alone, and 404 where the
+  backend serves the page. There the page no longer answers any address below `/api`,
+  so the API answers as it does alone: 404 to every method at an unknown address, and
+  405 to `GET` where there is only `POST` or `DELETE`. (#119)
+- An address of the API or of its documentation with one more slash at its end, such
+  as `/api/v1/validations/`, gets 404 in both kinds of installation. The API alone
+  redirected it to the address without the slash. Behind a proxy that ends TLS the
+  redirect could name `http`, and a client that followed it sent a file and its
+  session again without encryption. (#119)
 
 ### Fixed
 
