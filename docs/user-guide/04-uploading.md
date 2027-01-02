@@ -17,6 +17,49 @@ comparisons from this browser (chapter [16](16-validation-history.md)). On a dep
 token, an **API token required** panel appears above everything else; see chapter
 [17](17-authentication.md).
 
+## The language of the page
+
+The header has a selector, **Language**, with eleven languages: English, Español,
+简体中文, العربية, Deutsch, हिन्दी, ไทย, Polski, Français, Русский and 日本語.
+Choose one and the page is written again in it at once. Nothing is loaded anew:
+the files you chose, a result, the filter and the search of the findings, and a
+text you typed stay as they were.
+
+The page picks its language in this order:
+
+1. `?lang=` in the address, for example `?lang=de`. It holds for that visit and
+   does not replace your choice.
+2. The language you chose in the selector. The browser keeps it, under the name
+   `eav_language`, and it is never sent to the server.
+3. The first language of your browser that the page has. Any Chinese gives
+   简体中文.
+4. English.
+
+Arabic is read from right to left, and the page turns with it. What is data
+keeps its direction: a rule code, the name of a file or of a column, a number
+with its unit and the score.
+
+Numbers and dates are written as the language writes them, always with the
+digits 0 to 9 and the Gregorian calendar: a score of `58.2` is `58,2` in
+German. The time of a run stays as the reports give it, in UTC, and the size of
+a file stays in KB and MB.
+
+**What stays in English.** This manual and the other documents, the PDF and the
+Excel report, the command line and the API. So does every text that the server
+sends or that comes from your register: the message and the suggestion of a
+finding, the sentence of a refusal, a rule code, the name of a file, a value.
+The page shows them as they are. In another language than English, a refusal
+has a heading in that language before the sentence of the server.
+
+If the text of a language cannot be loaded, the page stays in the language it
+was in and says **This language could not be loaded.** Choose the language
+again to try again. English is part of the page itself, so the page is never
+without its text.
+
+The translations were written without a review by native speakers of each
+language. If a sentence is wrong or awkward, open an issue with the language,
+the English text and a better wording.
+
 ## Selecting a file
 
 1. Make sure the **Validate file** tab is selected. It is, when you arrive.

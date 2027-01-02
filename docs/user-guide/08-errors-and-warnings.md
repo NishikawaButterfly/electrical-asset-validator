@@ -78,7 +78,9 @@ and it will happily flag `Plant Room B` as a possible misspelling of
 not flagged.
 
 **One warning is about the tool, not your data.** `FINDING_LIMIT_REACHED` says
-the result was truncated at 10,000 findings. See chapter [19](19-limits.md).
+that the validation found more than 9,999 findings and the list was cut. The list
+keeps errors before warnings, and the notice says how many of each are listed.
+See chapter [19](19-limits.md).
 
 ## Information
 

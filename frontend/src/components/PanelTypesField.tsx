@@ -1,8 +1,11 @@
 import type { Ref } from "react";
+import { useLanguage } from "../i18n/language";
+import { ErrorText } from "../i18n/Sentences";
 
 interface PanelTypesFieldProps {
   value: string;
-  error: string | null;
+  /** What the API refused about the panel types, as it was thrown, or null. */
+  refusal: { error: unknown } | null;
   disabled?: boolean;
   inputRef?: Ref<HTMLTextAreaElement>;
   onChange: (value: string) => void;
@@ -10,20 +13,22 @@ interface PanelTypesFieldProps {
 
 export function PanelTypesField({
   value,
-  error,
+  refusal,
   disabled = false,
   inputRef,
   onChange,
 }: PanelTypesFieldProps) {
+  const { t } = useLanguage();
+
   return (
     <div className="mapping-panel">
       <div className="saved-mapping panel-types">
-        <label htmlFor="panel-types">Panel types of this register</label>
+        <label htmlFor="panel-types">{t("panelTypes.label")}</label>
         <textarea
           aria-describedby={
-            error ? "panel-types-hint panel-types-error" : "panel-types-hint"
+            refusal ? "panel-types-hint panel-types-error" : "panel-types-hint"
           }
-          aria-invalid={error ? true : undefined}
+          aria-invalid={refusal ? true : undefined}
           autoComplete="off"
           disabled={disabled}
           id="panel-types"
@@ -34,13 +39,11 @@ export function PanelTypesField({
         />
       </div>
       <p className="saved-mapping__note" id="panel-types-hint">
-        The asset types that are panels in this register, one on each line,
-        for example MCC. A type that contains panel, switchboard, distribution
-        board or distribution_board is a panel already.
+        {t("panelTypes.hint")}
       </p>
-      {error && (
+      {refusal && (
         <p className="saved-mapping__status panel-types__error" id="panel-types-error" role="alert">
-          {error}
+          <ErrorText error={refusal.error} />
         </p>
       )}
     </div>

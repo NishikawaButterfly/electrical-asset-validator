@@ -63,6 +63,10 @@ build = ["setuptools>=84.1"]
 # What lists the packages of the server for the files of a release. Only the
 # workflow that builds those files installs it.
 release = ["cyclonedx-bom>=9.0.2,<10"]
+# What drives Chromium through the built page. Only the CI job that runs the
+# browser tests installs it. The release is exact, because it decides which
+# Chromium that job downloads.
+browser = ["playwright==1.66.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -76,7 +80,10 @@ include = ["electrical_asset_validator", "electrical_asset_validator.*"]
 electrical_asset_validator = ["fonts/*"]
 
 [tool.pytest.ini_options]
-addopts = "-ra --strict-markers"
+# The browser tests need a built page and a downloaded Chromium, so a plain
+# run leaves them out. pytest -m browser runs them.
+addopts = "-ra --strict-markers -m 'not browser'"
+markers = ["browser: opens the built page in Chromium"]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -105,6 +112,12 @@ files = ["src", "tests"]
 # openpyxl and reportlab publish no py.typed marker; their stub packages
 # (types-openpyxl, types-reportlab) are dev dependencies, so no
 # ignore_missing_imports escape hatch is needed.
+
+[[tool.mypy.overrides]]
+# Playwright is in the browser group, which only the job that runs the browser
+# tests installs, so where it is missing its names are read as untyped.
+module = ["playwright.*"]
+ignore_missing_imports = true
 
 [tool.coverage.run]
 branch = true

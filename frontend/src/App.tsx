@@ -5,12 +5,7 @@ import {
   type FormEvent,
   type RefObject,
 } from "react";
-import {
-  api,
-  getErrorMessage,
-  getStoredApiToken,
-  setStoredApiToken,
-} from "./api/client";
+import { api, getStoredApiToken, setStoredApiToken } from "./api/client";
 import { ColumnMappingPanel } from "./components/ColumnMappingPanel";
 import { ComparisonResults } from "./components/ComparisonResults";
 import { FileDropzone } from "./components/FileDropzone";
@@ -21,6 +16,9 @@ import {
   ValidationResults,
   type RunBefore,
 } from "./components/ValidationResults";
+import { LanguageSelect } from "./i18n/LanguageSelect";
+import { Sentences } from "./i18n/Sentences";
+import { useLanguage, type Said } from "./i18n/language";
 import type {
   ComparisonHistoryItem,
   ComparisonResult,
@@ -98,34 +96,35 @@ function getDownloadName(
   return `${baseName}-${kind}-report.${format}`;
 }
 
-function describeSavedMappings(shared: boolean, minutes: number): string {
-  const owner = shared
-    ? "Everyone with this API token shares its saved mappings."
-    : "Saved mappings belong to this browser session.";
-  if (minutes <= 0) return owner;
-  const time = `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-  return `${owner} This server deletes a mapping ${time} after it was last saved.`;
+function describeSavedMappings(shared: boolean, minutes: number): Said[] {
+  const owner: Said = { key: shared ? "saved.note.token" : "saved.note.session" };
+  if (minutes <= 0) return [owner];
+  return [owner, { count: "saved.note.retention", n: minutes }];
 }
 
 export default function App() {
+  const language = useLanguage();
+  const { t } = language;
   const [mode, setMode] = useState<WorkspaceMode>("validate");
   const [validationFile, setValidationFile] = useState<File | null>(null);
   const [beforeFile, setBeforeFile] = useState<File | null>(null);
   const [afterFile, setAfterFile] = useState<File | null>(null);
   const [submissionState, setSubmissionState] =
     useState<SubmissionState>("idle");
-  const [submissionError, setSubmissionError] = useState<string | null>(null);
+  // What went wrong is kept as a key or as the error itself, and written in the language in use.
+  const [submissionError, setSubmissionError] = useState<Said | null>(null);
   const [validationResult, setValidationResult] =
     useState<ValidationResult | null>(null);
   const [comparisonResult, setComparisonResult] =
     useState<ComparisonResult | null>(null);
   const [recentItems, setRecentItems] = useState<RunSummary[]>([]);
   const [recentLoading, setRecentLoading] = useState(true);
-  const [recentError, setRecentError] = useState<string | null>(null);
+  const [recentError, setRecentError] = useState<Said | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<ReportFormat | null>(null);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [completionAnnouncement, setCompletionAnnouncement] = useState("");
+  const [downloadError, setDownloadError] = useState<Said | null>(null);
+  // Whether the result on the page was just made or was opened from the history.
+  const [announced, setAnnounced] = useState<"made" | "opened" | null>(null);
   const [inspection, setInspection] = useState<InspectionResult | null>(null);
   const [mappingSelections, setMappingSelections] =
     useState<MappingSelections>({});
@@ -142,7 +141,7 @@ export default function App() {
   const [panelTypesText, setPanelTypesText] = useState("");
   // Each refusal is another object, so that the same sentence twice is two refusals.
   const [panelTypesRefusal, setPanelTypesRefusal] = useState<{
-    text: string;
+    error: unknown;
   } | null>(null);
   // Whether the result on the page is of the file that is selected.
   const [resultOfFile, setResultOfFile] = useState(false);
@@ -158,12 +157,12 @@ export default function App() {
   const clearResults = () => {
     setValidationResult(null);
     setComparisonResult(null);
-    setCompletionAnnouncement("");
+    setAnnounced(null);
     setDownloadError(null);
   };
 
-  const revealResults = (announcement: string) => {
-    setCompletionAnnouncement(announcement);
+  const revealResults = (how: "made" | "opened") => {
+    setAnnounced(how);
     window.requestAnimationFrame(() => {
       resultsRef.current?.focus();
       resultsRef.current?.scrollIntoView({
@@ -211,7 +210,7 @@ export default function App() {
       })
       .catch((error: unknown) => {
         if ((error as { name?: string }).name !== "AbortError") {
-          setRecentError(getErrorMessage(error));
+          setRecentError({ error });
         }
       })
       .finally(() => setRecentLoading(false));
@@ -224,7 +223,9 @@ export default function App() {
     if (panelTypesRefusal) panelTypesRef.current?.focus();
   }, [panelTypesRefusal]);
 
-  const refusePanelTypes = (text: string) => setPanelTypesRefusal({ text });
+  const refusePanelTypes = (error: unknown) => setPanelTypesRefusal({ error });
+
+  const refuseFile = () => setSubmissionError({ key: "file.refused" });
 
   const handlePanelTypesChange = (text: string) => {
     setPanelTypesText(text);
@@ -322,14 +323,12 @@ export default function App() {
       setRunBefore(before);
       setComparisonResult(null);
       addRecent(validationSummary(result));
-      revealResults(
-        `Validation complete for ${result.filename}. Quality score ${formatQualityScore(result.quality_score)} out of 100 with ${result.metrics.issue_count} issues.`,
-      );
+      revealResults("made");
     } catch (error) {
       if (refusedPanelTypes(error)) {
-        refusePanelTypes(error.message);
+        refusePanelTypes(error);
       } else {
-        setSubmissionError(getErrorMessage(error));
+        setSubmissionError({ error });
       }
     } finally {
       setSubmissionState("idle");
@@ -370,11 +369,9 @@ export default function App() {
       );
       setComparisonResult(result);
       addRecent(comparisonSummary(result));
-      revealResults(
-        `Comparison complete. ${result.summary.added} added, ${result.summary.removed} removed, and ${result.summary.changed} changed assets.`,
-      );
+      revealResults("made");
     } catch (error) {
-      setSubmissionError(getErrorMessage(error));
+      setSubmissionError({ error });
     } finally {
       setSubmissionState("idle");
     }
@@ -392,21 +389,17 @@ export default function App() {
         const result = await api.getComparison(run.id);
         setMode("compare");
         setComparisonResult(result);
-        revealResults(
-          `Opened comparison of ${result.before_filename} and ${result.after_filename}. ${result.summary.added} added, ${result.summary.removed} removed, and ${result.summary.changed} changed assets.`,
-        );
+        revealResults("opened");
       } else {
         const result = await api.getValidation(run.id);
         setMode("validate");
         setValidationResult(result);
         setResultOfFile(false);
         setRunBefore(null);
-        revealResults(
-          `Opened validation for ${result.filename}. Quality score ${formatQualityScore(result.quality_score)} out of 100 with ${result.metrics.issue_count} issues.`,
-        );
+        revealResults("opened");
       }
     } catch (error) {
-      setSubmissionError(getErrorMessage(error));
+      setSubmissionError({ error });
     } finally {
       setOpeningId(null);
     }
@@ -434,20 +427,60 @@ export default function App() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
     } catch (error) {
-      setDownloadError(getErrorMessage(error));
+      setDownloadError({ error });
     } finally {
       setDownloading(null);
     }
   };
 
   const savedNote = describeSavedMappings(authRequired, retentionMinutes);
+  // The sentence of the operator, shown as it was written in every language.
   const demoNotice = String(import.meta.env.VITE_DEMO_NOTICE ?? "").trim();
+  // The notice of the public demo is the page's own, so it has a language. The minutes are
+  // the ones that the API reports, and it waits for them.
+  const publicDemo = String(import.meta.env.VITE_PUBLIC_DEMO ?? "").trim() === "true";
+
+  // What a screen reader hears when a result arrives, in the language in use.
+  const announce = (): string => {
+    if (announced === null) return "";
+    if (validationResult) {
+      return language.plural(
+        announced === "made" ? "announce.validated" : "announce.opened.validation",
+        validationResult.metrics.issue_count,
+        {
+          file: validationResult.filename,
+          score: formatQualityScore(validationResult.quality_score, language),
+        },
+      );
+    }
+    if (comparisonResult) {
+      const counts = {
+        added: language.number(comparisonResult.summary.added),
+        removed: language.number(comparisonResult.summary.removed),
+        changed: language.number(comparisonResult.summary.changed),
+      };
+      return announced === "made"
+        ? t("announce.compared", counts)
+        : t("announce.opened.comparison", {
+            before: comparisonResult.before_filename,
+            after: comparisonResult.after_filename,
+            ...counts,
+          });
+    }
+    return "";
+  };
 
   return (
     <div className="app-shell">
       {demoNotice ? (
-        <p className="demo-notice" role="note">
+        <p className="demo-notice" dir="auto" role="note">
           {demoNotice}
+        </p>
+      ) : publicDemo && configLoaded ? (
+        <p className="demo-notice" role="note">
+          {retentionMinutes > 0
+            ? language.plural("demo.notice.minutes", retentionMinutes)
+            : t("demo.notice")}
         </p>
       ) : null}
       <header className="topbar">
@@ -456,39 +489,39 @@ export default function App() {
             <Icon name="spark" />
           </span>
           <span>
-            <strong>Electrical Asset Validator</strong>
-            <small>Engineering data quality</small>
+            <strong>{t("brand.name")}</strong>
+            <small>{t("brand.tagline")}</small>
           </span>
         </a>
-        <div className="topbar__context">
-          <span className="status-dot" />
-          Validation workspace
+        <div className="topbar__end">
+          <div className="topbar__context">
+            <span className="status-dot" />
+            {t("header.context")}
+          </div>
+          <LanguageSelect />
         </div>
       </header>
 
       <main id="main">
         <section className="hero">
           <div className="hero__content">
-            <p className="eyebrow eyebrow--light">Asset register assurance</p>
-            <h1>Trust the register before it reaches site.</h1>
-            <p className="hero__lede">
-              Check electrical asset data for quality issues, or compare two
-              revisions to surface exactly what changed.
-            </p>
+            <p className="eyebrow eyebrow--light">{t("hero.eyebrow")}</p>
+            <h1>{t("hero.title")}</h1>
+            <p className="hero__lede">{t("hero.lede")}</p>
           </div>
-          <div className="hero__checks" aria-label="Validation capabilities">
+          <div className="hero__checks" aria-label={t("hero.checks.label")}>
             <div>
               <Icon name="shield" />
               <span>
-                <strong>Deterministic checks</strong>
-                <small>Clear, traceable rule findings</small>
+                <strong>{t("hero.checks.rules.title")}</strong>
+                <small>{t("hero.checks.rules.text")}</small>
               </span>
             </div>
             <div>
               <Icon name="compare" />
               <span>
-                <strong>Revision control</strong>
-                <small>Added, removed, and changed assets</small>
+                <strong>{t("hero.checks.revisions.title")}</strong>
+                <small>{t("hero.checks.revisions.text")}</small>
               </span>
             </div>
           </div>
@@ -498,26 +531,23 @@ export default function App() {
           {authRequired && (
             <section aria-labelledby="token-title" className="panel token-panel">
               <div>
-                <strong id="token-title">API token required</strong>
-                <p>
-                  This deployment only answers requests that carry an access
-                  token. The token stays in this browser.
-                </p>
+                <strong id="token-title">{t("token.title")}</strong>
+                <p>{t("token.text")}</p>
               </div>
               <form onSubmit={handleTokenSubmit}>
                 <label className="sr-only" htmlFor="api-token">
-                  API token
+                  {t("token.label")}
                 </label>
                 <input
                   autoComplete="off"
                   id="api-token"
                   onChange={(event) => setTokenDraft(event.target.value)}
-                  placeholder="Paste the token from your operator"
+                  placeholder={t("token.placeholder")}
                   type="password"
                   value={tokenDraft}
                 />
                 <button className="button button--primary" type="submit">
-                  {apiToken ? "Update token" : "Use token"}
+                  {apiToken ? t("token.update") : t("token.use")}
                 </button>
               </form>
             </section>
@@ -525,19 +555,21 @@ export default function App() {
           <section className="workspace panel" aria-labelledby="workspace-title">
             <div className="workspace__intro">
               <div>
-                <p className="eyebrow">New run</p>
-                <h2 id="workspace-title">Start an analysis</h2>
-                <p>
-                  Upload exported engineering data in CSV or XLSX format.
-                </p>
+                <p className="eyebrow">{t("workspace.eyebrow")}</p>
+                <h2 id="workspace-title">{t("workspace.title")}</h2>
+                <p>{t("workspace.text")}</p>
               </div>
               <span className="secure-note">
                 <Icon name="shield" />
-                Files are sent when you select them
+                {t("workspace.note")}
               </span>
             </div>
 
-            <div className="mode-tabs" role="tablist" aria-label="Analysis mode">
+            <div
+              className="mode-tabs"
+              role="tablist"
+              aria-label={t("workspace.mode.label")}
+            >
               <button
                 aria-controls="validate-panel"
                 aria-selected={mode === "validate"}
@@ -552,8 +584,8 @@ export default function App() {
                   <Icon name="shield" />
                 </span>
                 <span>
-                  <strong>Validate file</strong>
-                  <small>Run data-quality checks</small>
+                  <strong>{t("workspace.mode.validate.title")}</strong>
+                  <small>{t("workspace.mode.validate.text")}</small>
                 </span>
               </button>
               <button
@@ -570,8 +602,8 @@ export default function App() {
                   <Icon name="compare" />
                 </span>
                 <span>
-                  <strong>Compare revisions</strong>
-                  <small>Find revision differences</small>
+                  <strong>{t("workspace.mode.compare.title")}</strong>
+                  <small>{t("workspace.mode.compare.text")}</small>
                 </span>
               </button>
             </div>
@@ -585,13 +617,13 @@ export default function App() {
                 role="tabpanel"
               >
                 <FileDropzone
-                  description="Select the asset register you want to check."
+                  description={t("validate.file.description")}
                   disabled={isSubmitting}
                   file={validationFile}
                   id="validation-file"
-                  label="Asset register"
+                  label={t("validate.file.label")}
                   onFileChange={handleValidationFileChange}
-                  onInvalidFile={setSubmissionError}
+                  onInvalidFile={refuseFile}
                 />
                 {needsMapping(inspection) && (
                   <ColumnMappingPanel
@@ -617,7 +649,7 @@ export default function App() {
                 {validationFile && (
                   <PanelTypesField
                     disabled={isSubmitting}
-                    error={panelTypesRefusal?.text ?? null}
+                    refusal={panelTypesRefusal}
                     inputRef={panelTypesRef}
                     onChange={handlePanelTypesChange}
                     value={panelTypesText}
@@ -625,9 +657,7 @@ export default function App() {
                 )}
                 <div className="form-action">
                   <span>
-                    {validationFile
-                      ? "Ready to validate"
-                      : "Select one file to continue"}
+                    {validationFile ? t("validate.ready") : t("validate.waiting")}
                   </span>
                   <button
                     className="button button--primary"
@@ -637,11 +667,11 @@ export default function App() {
                     {submissionState === "validating" ? (
                       <>
                         <span className="button-spinner" />
-                        Validating…
+                        {t("validate.running")}
                       </>
                     ) : (
                       <>
-                        Run validation
+                        {t("validate.run")}
                         <Icon name="arrow-right" />
                       </>
                     )}
@@ -658,29 +688,29 @@ export default function App() {
               >
                 <div className="comparison-files">
                   <FileDropzone
-                    description="The earlier asset register."
+                    description={t("compare.before.description")}
                     disabled={isSubmitting}
                     file={beforeFile}
                     id="before-file"
-                    label="Before revision"
+                    label={t("compare.before.label")}
                     onFileChange={(file) =>
                       handleRevisionFileChange("before", file)
                     }
-                    onInvalidFile={setSubmissionError}
+                    onInvalidFile={refuseFile}
                   />
                   <div className="comparison-arrow" aria-hidden="true">
                     <Icon name="arrow-right" />
                   </div>
                   <FileDropzone
-                    description="The updated asset register."
+                    description={t("compare.after.description")}
                     disabled={isSubmitting}
                     file={afterFile}
                     id="after-file"
-                    label="After revision"
+                    label={t("compare.after.label")}
                     onFileChange={(file) =>
                       handleRevisionFileChange("after", file)
                     }
-                    onInvalidFile={setSubmissionError}
+                    onInvalidFile={refuseFile}
                   />
                 </div>
                 {(needsMapping(revisionInspections.before) ||
@@ -712,8 +742,8 @@ export default function App() {
                 <div className="form-action">
                   <span>
                     {beforeFile && afterFile
-                      ? "Ready to compare"
-                      : "Select both revisions to continue"}
+                      ? t("compare.ready")
+                      : t("compare.waiting")}
                   </span>
                   <button
                     className="button button--primary"
@@ -723,11 +753,11 @@ export default function App() {
                     {submissionState === "comparing" ? (
                       <>
                         <span className="button-spinner" />
-                        Comparing…
+                        {t("compare.running")}
                       </>
                     ) : (
                       <>
-                        Compare revisions
+                        {t("compare.run")}
                         <Icon name="arrow-right" />
                       </>
                     )}
@@ -745,12 +775,13 @@ export default function App() {
                   <span>
                     <strong>
                       {submissionState === "validating"
-                        ? "Validating your asset register"
-                        : "Comparing both revisions"}
+                        ? t("progress.validating.title")
+                        : t("progress.comparing.title")}
                     </strong>
                     <small>
-                      The service is processing the uploaded{" "}
-                      {submissionState === "validating" ? "file" : "files"}.
+                      {submissionState === "validating"
+                        ? t("progress.validating.text")
+                        : t("progress.comparing.text")}
                     </small>
                   </span>
                   <span className="progress-track">
@@ -764,11 +795,13 @@ export default function App() {
               <div className="inline-alert inline-alert--error" role="alert">
                 <Icon name="warning" />
                 <span>
-                  <strong>Analysis could not be completed</strong>
-                  <small>{submissionError}</small>
+                  <strong>{t("error.title")}</strong>
+                  <small>
+                    <Sentences said={[submissionError]} />
+                  </small>
                 </span>
                 <button
-                  aria-label="Dismiss error"
+                  aria-label={t("error.dismiss")}
                   className="icon-button"
                   onClick={() => setSubmissionError(null)}
                   type="button"
@@ -780,28 +813,28 @@ export default function App() {
           </section>
 
           <aside className="workflow-note">
-            <p className="eyebrow">What you receive</p>
-            <h2>From raw register to clear action.</h2>
+            <p className="eyebrow">{t("steps.eyebrow")}</p>
+            <h2>{t("steps.title")}</h2>
             <ol>
               <li>
                 <span>01</span>
                 <div>
-                  <strong>Upload</strong>
-                  <p>Provide an exported CSV or XLSX asset register.</p>
+                  <strong>{t("steps.upload.title")}</strong>
+                  <p>{t("steps.upload.text")}</p>
                 </div>
               </li>
               <li>
                 <span>02</span>
                 <div>
-                  <strong>Inspect</strong>
-                  <p>Review rule, row, asset, and correction guidance.</p>
+                  <strong>{t("steps.inspect.title")}</strong>
+                  <p>{t("steps.inspect.text")}</p>
                 </div>
               </li>
               <li>
                 <span>03</span>
                 <div>
-                  <strong>Report</strong>
-                  <p>Download the generated Excel or PDF report.</p>
+                  <strong>{t("steps.report.title")}</strong>
+                  <p>{t("steps.report.text")}</p>
                 </div>
               </li>
             </ol>
@@ -810,7 +843,7 @@ export default function App() {
           {(validationResult || comparisonResult) && (
             <section
               ref={resultsRef}
-              aria-label="Analysis results"
+              aria-label={t("results.label")}
               className="results-region"
               id="results"
               tabIndex={-1}
@@ -857,7 +890,7 @@ export default function App() {
           )}
 
           <p aria-live="polite" className="sr-only">
-            {completionAnnouncement}
+            {announce()}
           </p>
 
           <RecentRuns
@@ -871,8 +904,8 @@ export default function App() {
       </main>
 
       <footer>
-        <span>Electrical Asset Validator</span>
-        <span>Built for traceable engineering data quality.</span>
+        <span>{t("footer.name")}</span>
+        <span>{t("footer.text")}</span>
       </footer>
     </div>
   );

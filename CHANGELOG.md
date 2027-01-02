@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The page can be read in eleven languages: English, Spanish, Simplified Chinese,
+  Arabic, German, Hindi, Thai, Polish, French, Russian and Japanese. The header
+  has a selector. The browser keeps the choice, `?lang=` in the address wins over
+  it, and without either the page takes the language of the browser. Arabic is
+  read from right to left.
+  Numbers and dates follow the language, with the digits 0 to 9. The reports,
+  the API, the documents and the text that the server sends stay in English: in
+  another language, a refusal has a heading of the page before the sentence of
+  the server. The translations were written without a review by native speakers
+  of each language. If a sentence is wrong or awkward, open an issue with the
+  language, the English text and a better wording.
+- The single-container image takes the build argument `VITE_PUBLIC_DEMO`. With
+  `true`, the page shows the notice of a public demo in the language of the
+  reader, with the minutes that the server keeps a run.
 - A register can name its own panel types. `POST /api/v1/validations` takes them
   in the form field `panel_types`, a JSON array, and `POST /api/v1/mappings` keeps
   them with a saved mapping. A named type is compared with the whole of
@@ -39,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The public demo takes its notice from the page, with `VITE_PUBLIC_DEMO` in
+  `fly.toml`, and no longer as a sentence of the build. `VITE_DEMO_NOTICE` still
+  shows a sentence of whoever runs an installation, as it is written.
+- In English the page writes a date as `Jul 30, 2026, 9:30 PM` in every browser.
+  It followed the region of the browser.
 - A comparison shows a character that cannot be seen, such as a no-break space, as
   its escape, and keeps repeated spaces. Both values of such a change looked the
   same on the page. (#29)
@@ -52,6 +71,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   442 seconds to 9. (#101)
 - The history no longer reads the stored register of every run that it lists, which could
   take more memory than a small server has. Only the Excel report reads it. (#101)
+- A result that is cut at 10,000 details lists every error before any warning, and every
+  warning before any information. It listed the first 9,999 findings in the order of the
+  rules, so a register with thousands of warnings could count an error and not list it. A
+  list that is cut is now in the order of severity, on the page, in the API and in both
+  reports, and its notice `FINDING_LIMIT_REACHED` says how many findings of each severity
+  were found and how many are listed. A result that fits is unchanged, and a run that was
+  stored before keeps its list. (#112)
 
 ## [0.3.0] - 2026-12-27
 

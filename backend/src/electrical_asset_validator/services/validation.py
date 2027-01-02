@@ -8,6 +8,7 @@ from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from difflib import get_close_matches
 from math import isfinite
+from operator import itemgetter
 from typing import Any, Literal
 
 from .finding_value import visible
@@ -66,13 +67,41 @@ class Finding:
     value: str | None = None
 
 
+def _counted(errors: int, warnings: int, information: int) -> str:
+    """Say how many findings of each severity there are, in words."""
+    return (
+        f"{errors:,} error{'' if errors == 1 else 's'}, "
+        f"{warnings:,} warning{'' if warnings == 1 else 's'} and "
+        f"{information:,} information finding{'' if information == 1 else 's'}"
+    )
+
+
 class FindingCollector(list[Finding]):
-    """Retain a bounded set of actionable findings for one validation."""
+    """Count every finding of one validation, and keep those that its result lists.
+
+    A result lists at most MAX_FINDINGS details, and the last of a list that is
+    cut is the notice FINDING_LIMIT_REACHED. While the findings fit, the list
+    holds them in the order in which the rules found them. Once one does not
+    fit, the collector keeps the first of each severity apart, and finalize()
+    lists errors before warnings and warnings before information.
+
+    It never holds more than MAX_FINDINGS - 1 findings of each severity and as
+    many findings about the run, whatever the size of the register.
+    """
 
     def __init__(self) -> None:
         super().__init__()
         self._truncated = False
-        self._notices: list[Finding] = []
+        # The places in the list of the findings about the run, while it is not cut.
+        self._notice_places: set[int] = set()
+        # What a cut list is made from, each finding with the place where it
+        # arrived: the first of each severity, and the findings about the run.
+        self._first: dict[str, list[tuple[int, Finding]]] = {
+            "error": [],
+            "warning": [],
+            "info": [],
+        }
+        self._notices: list[tuple[int, Finding]] = []
         self.total_count = 0
         self.error_count = 0
         self.warning_count = 0
@@ -81,6 +110,19 @@ class FindingCollector(list[Finding]):
         self.dataset_error = False
 
     def append(self, finding: Finding) -> None:
+        self._count(finding)
+        self._keep(finding, about_the_run=False)
+
+    def append_notice(self, finding: Finding) -> None:
+        """Append a finding about the run itself, which is returned even if details are cut.
+
+        In a list that is cut it stands with the details of its severity, at
+        the place where it was found.
+        """
+        self._count(finding)
+        self._keep(finding, about_the_run=True)
+
+    def _count(self, finding: Finding) -> None:
         self.total_count += 1
         if finding.severity == "error":
             self.error_count += 1
@@ -93,23 +135,25 @@ class FindingCollector(list[Finding]):
         else:
             self.info_count += 1
 
-        # Reserve the final slot for a visible truncation notice.
-        if len(self) < MAX_FINDINGS - 1:
-            super().append(finding)
-            return
-        self._truncated = True
-
-    def append_notice(self, finding: Finding) -> None:
-        """Append a finding about the run itself, which is returned even if details are cut."""
-        if len(self) == MAX_FINDINGS - 1:
-            # The last detail makes room. An earlier notice stays.
-            for index in reversed(range(len(self))):
-                if not any(self[index] is notice for notice in self._notices):
-                    del self[index]
-                    break
+    def _keep(self, finding: Finding, *, about_the_run: bool) -> None:
+        # The last place of a list that is cut is for its notice.
+        room = MAX_FINDINGS - 1
+        if not self._truncated:
+            if len(self) < room:
+                if about_the_run:
+                    self._notice_places.add(len(self))
+                super().append(finding)
+                return
             self._truncated = True
-        self._notices.append(finding)
-        self.append(finding)
+            for place, held in enumerate(self):
+                if place in self._notice_places:
+                    self._notices.append((place, held))
+                else:
+                    self._first[held.severity].append((place, held))
+            self.clear()
+        kept = self._notices if about_the_run else self._first[finding.severity]
+        if len(kept) < room:
+            kept.append((self.total_count - 1, finding))
 
     @property
     def truncated(self) -> bool:
@@ -118,6 +162,21 @@ class FindingCollector(list[Finding]):
     def finalize(self) -> None:
         if not self._truncated:
             return
+        room = MAX_FINDINGS - 1 - len(self._notices)
+        listed: dict[str, int] = {}
+        for severity, first in self._first.items():
+            # A finding of lower severity has room only after every one above it.
+            chosen = first[:room]
+            room -= len(chosen)
+            about_the_run = [one for one in self._notices if one[1].severity == severity]
+            listed[severity] = len(chosen) + len(about_the_run)
+            self.extend(
+                finding for _, finding in sorted(chosen + about_the_run, key=itemgetter(0))
+            )
+        for kept in (*self._first.values(), self._notices):
+            kept.clear()
+        found = _counted(self.error_count, self.warning_count, self.info_count)
+        shown = _counted(listed["error"], listed["warning"], listed["info"])
         super().append(
             Finding(
                 severity="warning",
@@ -126,8 +185,9 @@ class FindingCollector(list[Finding]):
                 asset_tag=None,
                 field=None,
                 message=(
-                    f"The validation reached the {MAX_FINDINGS:,}-finding output "
-                    "limit. Correct the listed findings and run validation again."
+                    f"The validation found {found}. A result holds at most "
+                    f"{MAX_FINDINGS:,} details, so this one lists {shown}, errors first, "
+                    "and this notice. Correct the listed findings and run validation again."
                 ),
             )
         )

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLanguage, type TextKey } from "../i18n/language";
 import type { ComparisonResult } from "../types/api";
 import { describeRun, formatDate, visible } from "../utils/format";
 import { Icon } from "./Icons";
@@ -15,9 +16,28 @@ interface ComparisonResultsProps extends ReportDownload {
   result: ComparisonResult;
 }
 
-function formatValue(value: string | number | boolean | null): string {
-  if (value === null || value === "") return "Empty";
-  return visible(String(value));
+// The page names the kinds of change itself: the API gives three lists.
+const TAB_NAMES: Record<ChangeView, TextKey> = {
+  changed: "changes.tab.changed",
+  added: "changes.tab.added",
+  removed: "changes.tab.removed",
+};
+const KIND_NAMES: Record<"added" | "removed", TextKey> = {
+  added: "changes.kind.added",
+  removed: "changes.kind.removed",
+};
+const EMPTY_TITLES: Record<ChangeView, TextKey> = {
+  changed: "changes.empty.changed",
+  added: "changes.empty.added",
+  removed: "changes.empty.removed",
+};
+
+/** A value of a register as it is, or the words of the page for one that is empty. */
+function ChangedValue({ value }: { value: string | number | boolean | null }) {
+  const { t } = useLanguage();
+
+  if (value === null || value === "") return t("changes.value.empty");
+  return <span dir="auto">{visible(String(value))}</span>;
 }
 
 export function ComparisonResults({
@@ -26,6 +46,8 @@ export function ComparisonResults({
   downloadError,
   onDownload,
 }: ComparisonResultsProps) {
+  const language = useLanguage();
+  const { t } = language;
   const [view, setView] = useState<ChangeView>("changed");
 
   return (
@@ -33,15 +55,23 @@ export function ComparisonResults({
       <section className="panel" aria-labelledby="comparison-results-title">
         <div className="panel__header">
           <div>
-            <p className="eyebrow">Comparison complete</p>
-            <h2 id="comparison-results-title">Revision summary</h2>
-            <div className="revision-pair" aria-label="Files compared">
-              <span title={result.before_filename}>{result.before_filename}</span>
+            <p className="eyebrow">{t("comparison.eyebrow")}</p>
+            <h2 id="comparison-results-title">{t("comparison.title")}</h2>
+            <div className="revision-pair" aria-label={t("comparison.files.label")}>
+              <span dir="auto" title={result.before_filename}>
+                {result.before_filename}
+              </span>
               <Icon name="arrow-right" />
-              <span title={result.after_filename}>{result.after_filename}</span>
+              <span dir="auto" title={result.after_filename}>
+                {result.after_filename}
+              </span>
             </div>
-            <p>Compared {formatDate(result.created_at)}</p>
-            <p>{describeRun(result)}</p>
+            <p>
+              {t("comparison.compared", {
+                date: formatDate(result.created_at, language),
+              })}
+            </p>
+            <p>{describeRun(result, language)}</p>
           </div>
           <ReportActions downloading={downloading} onDownload={onDownload} />
         </div>
@@ -50,26 +80,26 @@ export function ComparisonResults({
 
         <div className="comparison-metrics">
           <MetricCard
-            hint="Only in the new revision"
-            label="Added"
+            hint={t("comparison.metric.added.hint")}
+            label={t("comparison.metric.added")}
             tone="positive"
             value={result.summary.added}
           />
           <MetricCard
-            hint="Missing from the new revision"
-            label="Removed"
+            hint={t("comparison.metric.removed.hint")}
+            label={t("comparison.metric.removed")}
             tone="negative"
             value={result.summary.removed}
           />
           <MetricCard
-            hint="Fields differ"
-            label="Changed"
+            hint={t("comparison.metric.changed.hint")}
+            label={t("comparison.metric.changed")}
             tone="warning"
             value={result.summary.changed}
           />
           <MetricCard
-            hint="No detected differences"
-            label="Unchanged"
+            hint={t("comparison.metric.unchanged.hint")}
+            label={t("comparison.metric.unchanged")}
             value={result.summary.unchanged}
           />
         </div>
@@ -78,13 +108,17 @@ export function ComparisonResults({
       <section className="panel comparison-details" aria-labelledby="changes-title">
         <div className="panel__header">
           <div>
-            <p className="eyebrow">Revision detail</p>
-            <h2 id="changes-title">What changed</h2>
-            <p>Inspect assets and field-level differences between the two files.</p>
+            <p className="eyebrow">{t("changes.eyebrow")}</p>
+            <h2 id="changes-title">{t("changes.title")}</h2>
+            <p>{t("changes.text")}</p>
           </div>
         </div>
 
-        <div className="change-tabs" role="tablist" aria-label="Change category">
+        <div
+          className="change-tabs"
+          role="tablist"
+          aria-label={t("changes.tabs.label")}
+        >
           {(["changed", "added", "removed"] as const).map((category) => (
             <button
               aria-controls={`change-panel-${category}`}
@@ -96,14 +130,8 @@ export function ComparisonResults({
               role="tab"
               type="button"
             >
-              {category[0].toUpperCase() + category.slice(1)}
-              <span>
-                {category === "changed"
-                  ? result.summary.changed
-                  : category === "added"
-                    ? result.summary.added
-                    : result.summary.removed}
-              </span>
+              {t(TAB_NAMES[category])}
+              <span>{language.number(result.summary[category])}</span>
             </button>
           ))}
         </div>
@@ -120,37 +148,37 @@ export function ComparisonResults({
                 {result.changed.map((asset) => (
                   <article className="changed-asset" key={asset.asset_tag}>
                     <header>
-                      <span>Asset</span>
-                      <strong>{asset.asset_tag}</strong>
+                      <span>{t("changes.asset")}</span>
+                      <strong dir="auto">{asset.asset_tag}</strong>
                       <span className="count-badge">
-                        {asset.changes.length}{" "}
-                        {asset.changes.length === 1 ? "field" : "fields"}
+                        {language.plural("changes.fields", asset.changes.length)}
                       </span>
                     </header>
                     <div className="table-scroll">
                       <table>
                         <thead>
                           <tr>
-                            <th>Field</th>
-                            <th>Before</th>
-                            <th aria-label="Direction" />
-                            <th>After</th>
+                            <th>{t("changes.column.field")}</th>
+                            <th>{t("changes.column.before")}</th>
+                            <th aria-label={t("changes.column.direction")} />
+                            <th>{t("changes.column.after")}</th>
                           </tr>
                         </thead>
                         <tbody>
                           {asset.changes.map((change, index) => (
                             <tr key={`${change.field}-${index}`}>
                               <td>
-                                <code>{change.field}</code>
+                                {/* A field is an identifier. */}
+                                <code dir="ltr">{change.field}</code>
                               </td>
                               <td className="diff-value diff-value--before">
-                                {formatValue(change.before)}
+                                <ChangedValue value={change.before} />
                               </td>
                               <td className="diff-arrow">
                                 <Icon name="arrow-right" />
                               </td>
                               <td className="diff-value diff-value--after">
-                                {formatValue(change.after)}
+                                <ChangedValue value={change.after} />
                               </td>
                             </tr>
                           ))}
@@ -161,21 +189,21 @@ export function ComparisonResults({
                 ))}
               </div>
             ) : (
-              <ChangeEmpty label="changed assets" />
+              <ChangeEmpty view="changed" />
             ))}
 
           {view === "added" &&
             (result.added.length > 0 ? (
               <AssetChangeTable assets={result.added} kind="added" />
             ) : (
-              <ChangeEmpty label="added assets" />
+              <ChangeEmpty view="added" />
             ))}
 
           {view === "removed" &&
             (result.removed.length > 0 ? (
               <AssetChangeTable assets={result.removed} kind="removed" />
             ) : (
-              <ChangeEmpty label="removed assets" />
+              <ChangeEmpty view="removed" />
             ))}
         </div>
       </section>
@@ -190,26 +218,31 @@ function AssetChangeTable({
   assets: ComparisonResult["added"];
   kind: "added" | "removed";
 }) {
+  const language = useLanguage();
+  const { t } = language;
+
   return (
     <div className="table-scroll">
       <table>
         <thead>
           <tr>
-            <th>Asset tag</th>
-            <th>Source row</th>
-            <th>Status</th>
+            <th>{t("changes.column.tag")}</th>
+            <th>{t("changes.column.row")}</th>
+            <th>{t("changes.column.status")}</th>
           </tr>
         </thead>
         <tbody>
           {assets.map((asset, index) => (
             <tr key={`${asset.asset_tag}-${asset.row}-${index}`}>
               <td>
-                <strong className="asset-tag">{asset.asset_tag}</strong>
+                <strong className="asset-tag" dir="auto">
+                  {asset.asset_tag}
+                </strong>
               </td>
               <td>{asset.row}</td>
               <td>
                 <span className={`change-badge change-badge--${kind}`}>
-                  {kind}
+                  {t(KIND_NAMES[kind])}
                 </span>
               </td>
             </tr>
@@ -220,14 +253,16 @@ function AssetChangeTable({
   );
 }
 
-function ChangeEmpty({ label }: { label: string }) {
+function ChangeEmpty({ view }: { view: ChangeView }) {
+  const { t } = useLanguage();
+
   return (
     <div className="table-empty">
       <span>
         <Icon name="check" />
       </span>
-      <strong>No {label} were returned</strong>
-      <p>The comparison service did not report items in this category.</p>
+      <strong>{t(EMPTY_TITLES[view])}</strong>
+      <p>{t("changes.empty.text")}</p>
     </div>
   );
 }

@@ -638,16 +638,23 @@ note the open point elsewhere.
 **Severity:** warning · **Field:** none · **Row:** none
 
 Not about your data. It appears as the last finding when a validation produced
-more than 10,000 findings and the list was cut short.
+more than 9,999 findings and the list was cut short. It does not count itself.
 
 ```
-The validation reached the 10,000-finding output limit. Correct the listed findings and run validation again.
+The validation found 0 errors, 12,000 warnings and 0 information findings. A result holds at most 10,000 details, so this one lists 0 errors, 9,999 warnings and 0 information findings, errors first, and this notice. Correct the listed findings and run validation again.
 ```
 
 **Why it matters.** The counts and the score still reflect **every** finding —
 a 6,001-row register that produced 12,000 warnings reported all 12,000 in its
-warning count and scored 40.0 accordingly — but only the first 9,999 are listed,
-followed by this notice. Anything below the cut is invisible until you re-run.
+warning count and scored 40.0 accordingly — but only 9,999 are listed, followed
+by this notice. Anything that is not listed is invisible until you re-run.
+
+**What is listed.** Errors are kept before warnings, and warnings before
+information: no error is left out while a warning is listed. Within one severity
+the first findings are kept, in the order that every result has (chapter
+[10](10-reading-findings.md#the-order-findings-come-in)). The list is in the order
+of severity too, so the errors are at its start. Compare the two halves of the
+notice: when both give the same number of errors, every error is listed.
 
 **How to fix.** Correct what is listed and validate again. A result this size
 almost always comes from one systematic problem: 12,000 findings in that example

@@ -75,6 +75,10 @@ blocking data-quality failures.
 - validation summary, findings table, and comparison review
 - report download links
 - no client-side source of truth for engineering rules
+- the sentences of the page in eleven languages, one file for each: English is
+  part of the script, and another language is a file that the page asks for
+  when it is chosen. No call to the API names the language of a reader, and
+  the text of the server stays in English.
 
 ### Backend
 
@@ -175,9 +179,14 @@ expanded-XLSX, archive-entry, and compression-ratio limits. Of a workbook, only
 the parts that its first worksheet is read with are opened, so a picture in an
 upload never reaches an image library. Returned validation finding details and
 accepted comparison details are capped at 10,000; validation metrics continue
-to reflect every detected finding. The search for typos makes at most 250,000
-comparisons. A job queue and object storage are roadmap items for larger
-registers.
+to reflect every detected finding. A validation with more than 9,999 findings
+returns 9,999 of them and a notice as the last detail: errors, then warnings,
+then information, each in the order in which the rules found them. While the
+rules run, the collector holds at most 9,999 findings of each severity and as
+many about the run, whatever the size of the register. A result that fits is in
+the order of the rules, and a stored run keeps the list that it was stored with.
+The search for typos makes at most 250,000 comparisons. A job queue and object
+storage are roadmap items for larger registers.
 
 ### Same-origin production API
 

@@ -45,12 +45,16 @@ function authHeaders(): Record<string, string> {
 
 export class ApiError extends Error {
   readonly status: number;
+  /** The sentence of the server, as received, or null when it gave none. */
+  readonly detail: string | null;
   readonly details?: unknown;
 
-  constructor(message: string, status: number, details?: unknown) {
-    super(message);
+  constructor(detail: string | null, status: number, details?: unknown) {
+    // The page writes its own sentence about an error from the language file.
+    super(detail ?? `HTTP ${status}`);
     this.name = "ApiError";
     this.status = status;
+    this.detail = detail;
     this.details = details;
   }
 }
@@ -72,11 +76,7 @@ async function parseError(response: Response): Promise<ApiError> {
       ? details.detail
       : undefined;
 
-  return new ApiError(
-    detail || `The request failed with status ${response.status}.`,
-    response.status,
-    details,
-  );
+  return new ApiError(detail || null, response.status, details);
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -246,15 +246,3 @@ export const api = {
     return response.blob();
   },
 };
-
-export function getErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.message;
-  }
-
-  if (error instanceof TypeError) {
-    return "The validation service could not be reached. Check the API connection and try again.";
-  }
-
-  return "Something went wrong. Please try again.";
-}

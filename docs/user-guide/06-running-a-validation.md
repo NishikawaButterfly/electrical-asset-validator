@@ -133,8 +133,10 @@ The response is HTTP 201 and the complete result:
 Two of those metrics only differ on very large results:
 
 - `issue_count` — every finding the engine detected.
-- `returned_issue_count` — how many are in `issues`. Capped at 10,000.
-- `issues_truncated` — `true` when the cap was reached.
+- `returned_issue_count` — how many are in `issues`. Capped at 10,000: 9,999
+  findings and the notice `FINDING_LIMIT_REACHED`.
+- `issues_truncated` — `true` when the engine detected more than 9,999 findings.
+  `issues` then holds errors first, then warnings, then information.
 
 Chapter [19](19-limits.md) shows what a truncated result looks like.
 

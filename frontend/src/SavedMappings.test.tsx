@@ -1,6 +1,7 @@
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -300,6 +301,24 @@ describe("Saved column mappings", () => {
       ),
     ).toHaveRole("status");
     expect(screen.getByLabelText("Tag")).toHaveValue("asset_tag");
+  });
+
+  it("does not save a name that is still being composed", async () => {
+    const server = stubApi({ inspections: { "july.csv": received } });
+    const user = await openValidation();
+    await user.selectOptions(screen.getByLabelText("Tag"), "asset_tag");
+    const name = screen.getByLabelText("Save these choices as");
+    await user.type(name, "配電盤");
+
+    // Japanese and Chinese are typed by composing, and Enter takes the characters offered.
+    fireEvent.keyDown(name, { key: "Enter", isComposing: true });
+    // Safari ends the composition first, and tells the same key by its old code.
+    fireEvent.keyDown(name, { key: "Enter", keyCode: 229 });
+    // The next Enter is about the name, and it is the only one that saves.
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText("Saved “配電盤”.")).toHaveRole("status");
+    expect(server.saves.map(({ name: given }) => given)).toEqual(["配電盤"]);
   });
 
   it("asks before it replaces a name", async () => {
