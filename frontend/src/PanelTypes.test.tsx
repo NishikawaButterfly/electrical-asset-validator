@@ -45,6 +45,7 @@ function runOf(id: string, panelTypes: string[] | null, issues: unknown[] = []) 
     created_at: "2026-07-30T09:30:00Z",
     software_version: "0.2.0",
     quality_score: issues.length > 0 ? 61.2 : 100,
+    can_be_accepted: true,
     panel_types: panelTypes,
     metrics: issues.length > 0 ? metrics : { ...metrics, issue_count: 0, warning_count: 0, info_count: 0 },
     issues,

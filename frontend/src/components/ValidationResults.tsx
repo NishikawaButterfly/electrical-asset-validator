@@ -1,4 +1,4 @@
-import { useLanguage, type TextKey } from "../i18n/language";
+import { useLanguage } from "../i18n/language";
 import type { ValidationResult } from "../types/api";
 import {
   clampQualityScore,
@@ -7,6 +7,7 @@ import {
   formatQualityScore,
 } from "../utils/format";
 import { describePanelTypes } from "../utils/panelTypes";
+import { Decision } from "./Decision";
 import { IssueTable } from "./IssueTable";
 import { MetricCard } from "./MetricCard";
 import {
@@ -31,23 +32,6 @@ interface ValidationResultsProps extends ReportDownload {
   onNamePanelType?: (type: string) => void;
 }
 
-type ScoreTone = "excellent" | "good" | "attention" | "critical";
-
-// The page names the band of a score itself: the API gives the number alone.
-const SCORE_NAMES: Record<ScoreTone, TextKey> = {
-  excellent: "result.score.excellent",
-  good: "result.score.good",
-  attention: "result.score.attention",
-  critical: "result.score.critical",
-};
-
-function scoreTone(score: number): ScoreTone {
-  if (score >= 90) return "excellent";
-  if (score >= 75) return "good";
-  if (score >= 50) return "attention";
-  return "critical";
-}
-
 export function ValidationResults({
   result,
   downloading,
@@ -61,7 +45,6 @@ export function ValidationResults({
   const { t } = language;
   const score = formatQualityScore(result.quality_score, language);
   const visualScore = clampQualityScore(result.quality_score);
-  const tone = scoreTone(visualScore);
 
   return (
     <div className="results-stack">
@@ -97,8 +80,11 @@ export function ValidationResults({
 
         <DownloadError message={downloadError} />
 
+        <Decision result={result} />
+
+        {/* The score measures quality. It has no word and no colour that would judge it. */}
         <div className="score-layout">
-          <article className={`score-card score-card--${tone}`}>
+          <article className="score-card">
             <div
               aria-label={t("result.score.spoken", { score })}
               className="score-ring"
@@ -112,7 +98,6 @@ export function ValidationResults({
             </div>
             <div>
               <span className="score-card__label">{t("result.score.label")}</span>
-              <strong>{t(SCORE_NAMES[tone])}</strong>
               <p>{t("result.score.text")}</p>
             </div>
           </article>

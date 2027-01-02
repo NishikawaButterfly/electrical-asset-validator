@@ -21,6 +21,7 @@ import pytest
 from httpx import AsyncClient
 from openpyxl import load_workbook
 
+from electrical_asset_validator.services import reports
 from electrical_asset_validator.services import validation as validation_service
 from electrical_asset_validator.services.ingest import parse_dataset
 from electrical_asset_validator.services.validation import (
@@ -430,3 +431,58 @@ async def test_both_reports_list_the_error_of_the_last_row_first(
     assert in_the_workbook == in_the_answer
     assert in_the_pdf == in_the_answer
     assert messages == (True, True)
+
+
+@pytest.mark.anyio
+async def test_both_reports_say_how_many_errors_were_found_and_how_many_are_listed(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The table of the findings is left out of the PDF: of 10,000 it takes long to build.
+    monkeypatch.setattr(reports._PdfReport, "details", lambda *_: None)
+
+    run = await validated(client, boards(MAX_FINDINGS, row="-5,0,active"))
+
+    listed = sum(issue["severity"] == "error" for issue in run["issues"])
+    assert (run["metrics"]["error_count"], listed) == (MAX_FINDINGS, MAX_FINDINGS - 1)
+    excel = await client.get(run["download_urls"]["excel"])
+    rows = list(load_workbook(BytesIO(excel.content), read_only=True)["Summary"].values)
+    metrics = [metric for metric, _ in rows]
+    summary = {metric: value for metric, value in rows}
+    assert summary.get("Can be accepted") is False
+    assert metrics.index("Can be accepted") < metrics.index("Quality score")
+    assert summary["Errors"] == MAX_FINDINGS
+    assert summary.get("Errors listed") == MAX_FINDINGS - 1
+    assert metrics.index("Errors listed") == metrics.index("Errors") + 1
+    pdf = await client.get(run["download_urls"]["pdf"])
+    decisions = [text for text in read_pdf(pdf.content).blocks if "be accepted" in text]
+    assert decisions == [
+        "Cannot be accepted: the rules found 10,000 errors. "
+        "Errors found: 10,000. Errors listed: 9,999."
+    ]
+
+
+@pytest.mark.anyio
+async def test_the_errors_listed_are_counted_in_the_findings_of_the_run(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not worked out from the limit: a finding about the run takes the place of an error."""
+    monkeypatch.setattr(validation_service, "MAX_FINDINGS", 4)
+    fed_from_no_known_panel = [
+        "BRD-1,Board,busbar section,Room A,,,400,0,active",
+        "MTR-1,Motor,motor,Room A,BRD-1,C-1,400,5,active",
+    ]
+
+    run = await validated(client, [*fed_from_no_known_panel, *boards(5, row="-5,0,active")])
+
+    listed = [issue["severity"] for issue in run["issues"]]
+    assert run["metrics"]["error_count"] == 5
+    assert listed == ["error", "error", "info", "warning"]
+    excel = await client.get(run["download_urls"]["excel"])
+    sheet = load_workbook(BytesIO(excel.content))["Summary"]
+    summary = {metric: value for metric, value in sheet.values}
+    assert (summary["Errors"], summary.get("Errors listed")) == (5, 2)
+    pdf = await client.get(run["download_urls"]["pdf"])
+    assert (
+        "Cannot be accepted: the rules found 5 errors. Errors found: 5. Errors listed: 2."
+        in read_pdf(pdf.content).blocks
+    )

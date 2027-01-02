@@ -70,6 +70,7 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 BUILT_PAGE = REPOSITORY / "frontend" / "dist"
 LOCALES = REPOSITORY / "frontend" / "src" / "locales"
 SAMPLES = REPOSITORY / "sample-data"
+REGISTERS = Path(__file__).resolve().parent / "registers"
 
 if not (BUILT_PAGE / "index.html").is_file():
     if REQUIRE_BROWSER:
@@ -98,6 +99,8 @@ LANGUAGE_FILE = re.compile(r"/assets/(" + "|".join(map(re.escape, OTHERS)) + r")
 
 WIDE = {"width": 1280, "height": 900}
 NARROW = {"width": 375, "height": 800}
+# The narrowest window that the page is laid out for.
+NARROWEST = {"width": 320, "height": 800}
 TIMEOUT_MS = 10_000
 # The server of these tests keeps runs for this long and takes a megabyte for a file.
 RETENTION_MINUTES = 30
@@ -107,6 +110,14 @@ API_TOKEN = secrets.token_urlsafe(16)
 # A type that reads as a panel and is not known as one, and more types than a run may name.
 UNNAMED_TYPE = "busbar section"
 TOO_MANY_TYPES = [f"type {number}" for number in range(1, 22)]
+
+# A register for each look of the decision, and the entry of its wording: one with errors, one
+# with a warning and no error, and one without a finding.
+DECISIONS = {
+    "error": (SAMPLES / "invalid-register.csv", "result.decision.no"),
+    "warning": (REGISTERS / "warnings-only.csv", "result.decision.yes"),
+    "success": (REGISTERS / "no-finding.csv", "result.decision.yes"),
+}
 
 OPEN, CLOSE = "\u27e6", "\u27e7"
 PLACEHOLDER = re.compile(r"\{[A-Za-z][A-Za-z0-9]*\}")
@@ -236,6 +247,63 @@ OVERFLOW = """
     }
   }
   return { past, scroll: document.documentElement.scrollWidth, client: width };
+}
+"""
+
+# Each element that reaches past an edge of the box it is drawn in, in the result above its
+# findings and in the list of the runs, and each box of them that is wider than the window. What
+# is in an element that cuts its text on purpose, as the list does with a long name, is left out.
+LEAVES_ITS_BOX = """
+() => {
+  const width = document.documentElement.clientWidth;
+  const name = (element) => `${element.tagName.toLowerCase()}.${element.getAttribute("class")}`;
+  const cuts = (element) => getComputedStyle(element).overflowX !== "visible";
+  const isCut = (element, box) => {
+    for (let above = element.parentElement; above !== box; above = above.parentElement) {
+      if (cuts(above)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  // What an element writes itself can be wider than the element.
+  const written = (element) =>
+    [...element.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => {
+        const range = document.createRange();
+        range.selectNode(node);
+        return range.getBoundingClientRect();
+      });
+  const past = [];
+  const boxes = ".result-overview, .decision, .score-card, .metric-card, .recent-item";
+  for (const box of document.querySelectorAll(boxes)) {
+    const frame = box.getBoundingClientRect();
+    if (frame.left < -1 || frame.right > width + 1) {
+      past.push(`${name(box)}: wider than the window`);
+    }
+    for (const element of box.querySelectorAll("*")) {
+      if (element.parentElement.closest("svg, .sr-only") || isCut(element, box)) {
+        continue;
+      }
+      const texts = cuts(element) ? [] : written(element);
+      for (const drawn of [element.getBoundingClientRect(), ...texts]) {
+        if (drawn.width === 0 || drawn.height === 0) {
+          continue;
+        }
+        if (
+          drawn.left < frame.left - 1 ||
+          drawn.right > frame.right + 1 ||
+          drawn.top < frame.top - 1 ||
+          drawn.bottom > frame.bottom + 1
+        ) {
+          past.push(`${name(element)} in ${name(box)}: ${element.textContent}`);
+          break;
+        }
+      }
+    }
+  }
+  return past;
 }
 """
 
@@ -922,12 +990,26 @@ class Walked:
 
 
 @pytest.fixture(scope="module")
+def pictures(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The folder that takes the pictures, which has a folder for each language."""
+    return Path(SCREENSHOTS) if SCREENSHOTS else tmp_path_factory.mktemp("pictures")
+
+
+def keep_picture(page: Page, selector: str, target: Path) -> None:
+    """Keep a picture of one part of the page for a person to look at."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    without_focus(page)
+    page.locator(selector).screenshot(path=str(target))
+    assert target.stat().st_size > 1_000, target.name
+
+
+@pytest.fixture(scope="module")
 def walked(
     chromium: Browser,
     site: str,
     guarded_site: str,
     files: Files,
-    tmp_path_factory: pytest.TempPathFactory,
+    pictures: Path,
 ) -> Callable[..., Walked]:
     """Walk through the page once for a language and a width, and keep what was seen.
 
@@ -935,7 +1017,6 @@ def walked(
     file fails here. A walk that failed is not tried again: it fails the same way at once.
     """
     done: dict[tuple[str, int, bool], Walked | BaseException] = {}
-    pictures = Path(SCREENSHOTS) if SCREENSHOTS else tmp_path_factory.mktemp("pictures")
 
     def go(code: str, viewport: dict[str, int] = WIDE, *, pseudo: bool = False) -> Walked:
         key = (code, viewport["width"], pseudo)
@@ -1052,6 +1133,101 @@ def test_filter_and_score_of_a_result_have_room_for_their_text(
         # The list shows the longest of its texts, and the score stays inside its ring.
         assert found["needed"] <= found["filter"] + 0.5
         assert found["score"] <= found["ring"]
+        screen.assert_quiet()
+
+
+def box_of(page: Page, selector: str) -> dict[str, float]:
+    found = page.locator(selector).first.bounding_box()
+    assert found is not None, f"{selector} is not drawn."
+    return dict(found)
+
+
+def assert_decision(page: Page, look: str, language: dict[str, str]) -> None:
+    """The result shows the decision in this look, above the score."""
+    assert page.locator(".decision").count() == 1, "The page shows no decision."
+    assert page.locator(f".decision--{look}").count() == 1, "The decision has another look."
+    decision = page.locator(".decision h3")
+    assert decision.inner_text() == language[DECISIONS[look][1]]
+    ring = box_of(page, ".score-ring")
+    above = box_of(page, ".decision")
+    assert above["y"] + above["height"] <= ring["y"]
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_decision_stands_above_the_score(
+    chromium: Browser, site: str, pictures: Path, code: str
+) -> None:
+    language = sentences(code)
+    with opened(chromium) as screen:
+        load(screen, f"{site}/?lang={code}")
+        validate(screen.page, DECISIONS["error"][0])
+        assert_decision(screen.page, "error", language)
+        keep_picture(screen.page, ".results-region", pictures / code / "result-error.png")
+        screen.assert_quiet()
+
+
+@pytest.mark.parametrize("look", ["warning", "success"])
+def test_register_without_an_error_has_a_look_of_its_own(
+    chromium: Browser, site: str, english: dict[str, str], pictures: Path, look: str
+) -> None:
+    with opened(chromium) as screen:
+        load(screen, f"{site}/")
+        validate(screen.page, DECISIONS[look][0])
+        assert_decision(screen.page, look, english)
+        keep_picture(screen.page, ".results-region", pictures / "en" / f"result-{look}.png")
+        screen.assert_quiet()
+
+
+@pytest.mark.parametrize("code", ["en", "ar"])
+def test_list_of_the_runs_shows_the_decision_before_the_score(
+    chromium: Browser, site: str, pictures: Path, code: str
+) -> None:
+    language = sentences(code)
+    with opened(chromium) as screen:
+        load(screen, f"{site}/?lang={code}")
+        page = screen.page
+        for number, (register, _) in enumerate(DECISIONS.values(), start=1):
+            validate(page, register)
+            page.wait_for_function(
+                "(count) => document.querySelectorAll('.recent-item').length === count",
+                arg=number,
+            )
+        # The newest run stands first.
+        for at, look in enumerate(reversed(DECISIONS)):
+            run = f".recent-item >> nth={at} >> "
+            assert page.locator(f"{run}.decision-pill").count() == 1, "The run has no decision."
+            pill = page.locator(f"{run}.decision-pill--{look}")
+            assert pill.inner_text().strip() == language[DECISIONS[look][1]]
+            decision = box_of(page, f"{run}.decision-pill")
+            score = box_of(page, f"{run}.quality-pill")
+            if LANGUAGES[code][1] == "rtl":
+                assert score["x"] + score["width"] <= decision["x"]
+            else:
+                assert decision["x"] + decision["width"] <= score["x"]
+        assert page.evaluate(LEAVES_ITS_BOX) == []
+        keep_picture(page, ".recent-panel", pictures / code / "recent-runs-decisions.png")
+        screen.assert_quiet()
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_nothing_of_a_result_leaves_its_box_in_the_narrowest_window(
+    chromium: Browser, site: str, pictures: Path, code: str
+) -> None:
+    language = sentences(code)
+    with opened(chromium, viewport=NARROWEST) as screen:
+        load(screen, f"{site}/?lang={code}")
+        page = screen.page
+        for register, _ in reversed(DECISIONS.values()):
+            validate(page, register)
+            page.wait_for_selector(f".recent-item:has-text({json.dumps(register.name)})")
+        assert_decision(page, "error", language)
+        assert page.locator(".recent-item .decision-pill").count() == len(DECISIONS)
+        assert page.evaluate(LEAVES_ITS_BOX) == []
+        assert page.evaluate(OVERFLOW)["past"] == []
+        found = page.evaluate(ROOM)
+        assert found["score"] <= found["ring"], "The score runs over its ring."
+        keep_picture(page, ".result-overview", pictures / code / "result-error-320.png")
+        keep_picture(page, ".recent-panel", pictures / code / "recent-runs-decisions-320.png")
         screen.assert_quiet()
 
 

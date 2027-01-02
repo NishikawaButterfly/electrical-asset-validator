@@ -1108,6 +1108,66 @@ main {
   gap: 9px;
 }
 
+/* Whether the register can be accepted: the main statement of a result. */
+
+.decision {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 25px;
+  padding: 20px 22px;
+  border: 1px solid;
+  border-inline-start-width: 6px;
+  border-radius: 12px;
+}
+
+.decision__icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  background: #fff;
+  border: 2px solid;
+  border-radius: 50%;
+  place-items: center;
+}
+
+.decision > div {
+  min-width: 0;
+}
+
+.decision h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: calc(-0.02em * var(--tracking));
+  line-height: max(1.25, var(--min-leading));
+}
+
+.decision p {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: max(1.5, var(--min-leading));
+}
+
+.decision--error,
+.decision-pill--error {
+  color: #a72f3c;
+  background: var(--red-soft);
+}
+
+.decision--warning,
+.decision-pill--warning {
+  color: #8a5609;
+  background: var(--amber-soft);
+}
+
+.decision--success,
+.decision-pill--success {
+  color: #087455;
+  background: var(--green-soft);
+}
+
 .score-layout {
   display: grid;
   grid-template-columns: minmax(280px, 1.1fr) 2fr;
@@ -1120,8 +1180,8 @@ main {
   gap: 20px;
   align-items: center;
   padding: 22px;
-  background: #f7faf9;
-  border: 1px solid #e1ebe7;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-soft);
   border-radius: 12px;
 }
 
@@ -1131,8 +1191,8 @@ main {
   width: 104px;
   height: 104px;
   background: conic-gradient(
-    var(--score-color) var(--score),
-    var(--score-track) 0
+    #4b6d83 var(--score),
+    #dfe7ec 0
   );
   border-radius: 50%;
   place-items: center;
@@ -1165,22 +1225,6 @@ main {
   font-size: 0.65rem;
 }
 
-.score-card--excellent,
-.score-card--good {
-  --score-color: var(--green);
-  --score-track: #dcece6;
-}
-
-.score-card--attention {
-  --score-color: #c98213;
-  --score-track: #f1e6d4;
-}
-
-.score-card--critical {
-  --score-color: var(--red);
-  --score-track: #f1dfe1;
-}
-
 .score-card > div:last-child {
   display: flex;
   min-width: 0;
@@ -1194,11 +1238,6 @@ main {
   font-weight: 700;
   letter-spacing: calc(0.08em * var(--tracking));
   text-transform: var(--label-case);
-}
-
-.score-card > div:last-child strong {
-  color: var(--ink);
-  font-size: 1rem;
 }
 
 .score-card p {
@@ -1836,7 +1875,8 @@ td code {
 .recent-item__meta {
   display: flex;
   flex: 0 0 auto;
-  gap: 15px;
+  flex-wrap: wrap;
+  gap: 8px 15px;
   align-items: center;
   color: #71818d;
   font-size: 0.67rem;
@@ -1847,10 +1887,29 @@ td code {
   color: #96a3ac;
 }
 
+.decision-pill {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-weight: 800;
+}
+
+.decision-pill svg {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+}
+
 .quality-pill {
   display: inline-grid;
   width: 34px;
   height: 27px;
+  color: #3f5c70;
+  background: #edf2f5;
   border-radius: 6px;
   font-size: 0.67rem;
   font-weight: 800;
@@ -1863,21 +1922,6 @@ td code {
   background: #edf2f5;
   border-radius: 6px;
   font-weight: 800;
-}
-
-.quality-pill--high {
-  color: #087455;
-  background: var(--green-soft);
-}
-
-.quality-pill--medium {
-  color: #95600f;
-  background: var(--amber-soft);
-}
-
-.quality-pill--low {
-  color: #a72f3c;
-  background: var(--red-soft);
 }
 
 .quiet-state {
@@ -2083,6 +2127,26 @@ footer span:first-child {
     width: 100%;
     max-width: none;
   }
+
+  /* The decision, the score and the findings of a run stand below its file. */
+  .recent-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .recent-item__file {
+    width: 100%;
+  }
+
+  .recent-item__meta {
+    width: 100%;
+    padding-inline-start: 49px;
+  }
+
+  .recent-item__meta > svg,
+  .recent-item__meta > .mini-spinner {
+    margin-inline-start: auto;
+  }
 }
 
 @media (max-width: 520px) {
@@ -2158,16 +2222,6 @@ footer span:first-child {
     flex-direction: column;
   }
 
-  .score-ring {
-    width: 92px;
-    height: 92px;
-  }
-
-  .score-ring::before {
-    width: 72px;
-    height: 72px;
-  }
-
   .metrics-grid {
     grid-template-columns: 1fr;
   }
@@ -2215,25 +2269,24 @@ footer span:first-child {
     padding-inline-start: 16px;
   }
 
-  .recent-item {
+  .decision {
     align-items: flex-start;
-    flex-direction: column;
+    gap: 14px;
+    padding: 17px 15px;
+  }
+
+  .decision__icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .decision h3 {
+    font-size: 1.3rem;
+  }
+
+  .recent-item {
     padding-inline-end: 19px;
     padding-inline-start: 19px;
-  }
-
-  .recent-item__file {
-    width: 100%;
-  }
-
-  .recent-item__meta {
-    width: 100%;
-    padding-inline-start: 49px;
-  }
-
-  .recent-item__meta > svg,
-  .recent-item__meta > .mini-spinner {
-    margin-inline-start: auto;
   }
 
   footer {

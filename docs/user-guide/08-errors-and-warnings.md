@@ -40,8 +40,17 @@ voltage of `-230`, a `power_kw` of `not-a-number`, a status of `commissioning`.
 
 **Errors are the acceptance gate.** "Zero errors" is a defensible thing to
 require before a register is accepted, because every error is either a fact
-about the file being unusable or a cell that is provably wrong. The quality score
-is not a good gate; chapter [7](07-quality-score.md) explains why.
+about the file being unusable or a cell that is provably wrong. The result applies
+this rule and starts with it: **Can be accepted** when no error was found, and
+**Cannot be accepted** otherwise. The quality score is not a good gate; chapter
+[7](07-quality-score.md) explains why.
+
+**"Can be accepted" is no approval.** The software does not accept a register; you
+do. A register that can be accepted may still hold warnings that are usually real
+problems, such as a supply loop of several boards. That loop is a warning because
+the register has room for one supply of each board, so no single cell of the loop is
+provably wrong. The page shows such a register as a caution, with the number of its
+warnings, and asks you to review them first.
 
 ## Warnings
 

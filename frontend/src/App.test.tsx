@@ -1,19 +1,19 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type {
   ComparisonResult,
   InspectionResult,
-  ValidationResult,
 } from "./types/api";
 
-const validationResult: ValidationResult = {
+const validationResult = {
   id: "validation-1",
   filename: "asset-register.csv",
   created_at: "2026-07-30T09:30:00Z",
   software_version: "0.1.9",
   quality_score: 82.5,
+  can_be_accepted: false,
   metrics: {
     total_rows: 24,
     valid_rows: 22,
@@ -555,6 +555,116 @@ describe("Recent runs", () => {
       "asset-register.csv",
       "older.csv",
     ]);
+  });
+
+  // What the list shows of a run after its file: the decision, the score and the findings.
+  const outcome = (name: RegExp) =>
+    within(screen.getByRole("region", { name: "Recent runs" }))
+      .getByRole("button", { name })
+      .querySelector(".recent-item__meta");
+  const counted = (errors: number, warnings: number) => ({
+    ...validationResult.metrics,
+    issue_count: errors + warnings,
+    error_count: errors,
+    warning_count: warnings,
+  });
+
+  it("states for each run whether its register can be accepted, before the score", async () => {
+    const warned = {
+      ...older,
+      id: "validation-2",
+      filename: "warned.csv",
+      quality_score: 70,
+      can_be_accepted: true,
+      metrics: counted(0, 3),
+    };
+    const clean = {
+      ...older,
+      id: "validation-3",
+      filename: "clean.csv",
+      quality_score: 100,
+      can_be_accepted: true,
+      metrics: counted(0, 0),
+    };
+    serve({ validations: () => jsonResponse([validationResult, warned, clean]) });
+    render(<App />);
+    await screen.findByRole("button", { name: /clean\.csv/ });
+
+    const shown = [/asset-register\.csv/, /warned\.csv/, /clean\.csv/].map(outcome);
+    expect(shown.map((meta) => meta?.textContent)).toEqual([
+      "Cannot be accepted82.52 issues",
+      "Can be accepted703 issues",
+      "Can be accepted1000 issues",
+    ]);
+    const pills = shown.map((meta) => meta?.querySelector(".decision-pill"));
+    expect(pills.map((pill) => pill?.getAttribute("class"))).toEqual([
+      "decision-pill decision-pill--error",
+      "decision-pill decision-pill--warning",
+      "decision-pill decision-pill--success",
+    ]);
+    // Without colour the icons tell them apart, and the score has one look.
+    expect(new Set(pills.map((pill) => pill?.querySelector("svg")?.innerHTML)).size).toBe(3);
+    expect(
+      shown.map((meta) => meta?.querySelector(".quality-pill")?.getAttribute("class")),
+    ).toEqual(["quality-pill", "quality-pill", "quality-pill"]);
+  });
+
+  it("announces the decision of a reopened run before its score", async () => {
+    serve({
+      ...lists,
+      "validations/validation-1": () => jsonResponse(validationResult),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /asset-register\.csv/ }));
+
+    expect(
+      await screen.findByText(
+        "Opened validation for asset-register.csv. Cannot be accepted. " +
+          "Quality score 82.5 out of 100 with 2 issues.",
+      ),
+    ).toHaveAttribute("aria-live", "polite");
+  });
+
+  it.each([
+    ["Can be accepted", 0, 1],
+    ["Cannot be accepted", 1, 0],
+  ])("announces the decision of a run just made and puts it in the list: %s", async (decision, errors, warnings) => {
+    const made = {
+      ...validationResult,
+      quality_score: 97.5,
+      can_be_accepted: errors === 0,
+      metrics: counted(errors, warnings),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        Promise.resolve(
+          jsonResponse(
+            init?.method !== "POST"
+              ? []
+              : String(input).endsWith("/validations")
+                ? made
+                : matchedInspection,
+          ),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText("No runs yet")).toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText("Asset register"), csvFile("asset-register.csv"));
+    await user.click(screen.getByRole("button", { name: "Run validation" }));
+
+    expect(
+      await screen.findByText(
+        `Validation complete for asset-register.csv. ${decision}. ` +
+          "Quality score 97.5 out of 100 with 1 issue.",
+      ),
+    ).toHaveAttribute("aria-live", "polite");
+    expect(outcome(/asset-register\.csv/)?.textContent).toBe(`${decision}97.51 issue`);
   });
 
   it("reopens a comparison and downloads both of its reports", async () => {

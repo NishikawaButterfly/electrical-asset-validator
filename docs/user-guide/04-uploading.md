@@ -9,7 +9,7 @@ Open the address your operator gave you. The page has one working area, headed
 
 | Tab | What it takes | What it produces |
 |-----|---------------|------------------|
-| **Validate file** | One register | A score and a finding list (chapter [6](06-running-a-validation.md)) |
+| **Validate file** | One register | Whether it can be accepted, a score and a finding list (chapter [6](06-running-a-validation.md)) |
 | **Compare revisions** | Two registers, before and after | Added, removed, and changed assets (chapter [12](12-comparing-revisions.md)) |
 
 Below the working area is **Recent runs** — the history of the validations and
@@ -127,8 +127,8 @@ is no cancel button; a validation of a large register runs to completion. In
 practice this is quick — a 50,000-row file is well within the limits the software
 imposes on itself, and the whole thing happens inside a single request.
 
-When it finishes the page scrolls to the results and announces the score for
-screen readers.
+When it finishes the page scrolls to the results. For screen readers it announces
+whether the register can be accepted, and then the score.
 
 ## Uploading from the command line
 
@@ -143,8 +143,8 @@ curl --fail-with-body --cookie-jar jar.txt --cookie jar.txt \
   http://localhost:8000/api/v1/validations
 ```
 
-The response is the whole result — score, counts, and every finding — as JSON,
-plus the two report URLs. Without `--cookie-jar` the run is created but you will
+The response is the whole result — decision, score, counts, and every finding — as
+JSON, plus the two report URLs. Without `--cookie-jar` the run is created but you will
 never be able to fetch it again, because the next request arrives as a different
 session.
 

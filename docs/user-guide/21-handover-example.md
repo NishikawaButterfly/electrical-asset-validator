@@ -47,9 +47,12 @@ findings that say nothing about the data — see chapter
 
 ## Step 2 — Read the result
 
+The result starts with **Cannot be accepted**: the rules found 6 errors. That is the
+answer for Thursday as the file stands, and the rest says why.
+
 | | |
 |---|---|
-| Quality score | **72.7** — Needs attention |
+| Quality score | **72.7** |
 | Rows checked | 22, `16 valid` |
 | Errors | **6** |
 | Warnings | **4** |
@@ -109,6 +112,7 @@ Upload it, with the same mapping again. If you saved it in step 1, apply it
 
 | | As received | Corrected |
 |---|---|---|
+| The decision | Cannot be accepted | **Can be accepted** |
 | Quality score | 72.7 | **100** |
 | Rows | 22 | **24** |
 | Valid rows | 16 | **24** |
@@ -116,7 +120,8 @@ Upload it, with the same mapping again. If you saved it in step 1, apply it
 | Warnings | 4 | **0** |
 
 Zero errors is the acceptance gate (chapter [8](08-errors-and-warnings.md)). A
-score of exactly 100 means that there are no warnings either.
+score of exactly 100 means that there are no warnings either. The decision is no
+approval: it says that the rules found no error, and you still accept the register.
 
 ## Step 5 — What you cannot do, and why it matters
 
@@ -189,6 +194,8 @@ For the corrected register, from its result panel:
   ```
   Electrical Asset Validation Report
   Source: register-corrected.csv    Validation ID: 25a4c43a-e83a-44d0-882d-90f35f7d4a93
+  Can be accepted: the rules found no error and no warning.
+  Panel types named: none
 
   Quality score  Rows  Valid rows  Errors  Warnings  Information
   100.0          24    24          0       0         0
@@ -199,8 +206,8 @@ For the corrected register, from its result panel:
   Run at 2026-12-26 16:57 UTC, software version 0.3.0              Page 1 of 1
   ```
 
-- **Download Excel** — the same numbers, time and version on its Summary sheet,
-  plus the 24 validated rows on its Data sheet.
+- **Download Excel** — the same decision, numbers, time and version on its Summary
+  sheet, plus the 24 validated rows on its Data sheet.
 
 The pack for Thursday, then:
 

@@ -77,6 +77,7 @@ The summary of the response (id, timestamps, and download links trimmed):
 {
   "filename": "register-as-received.csv",
   "quality_score": 72.7,
+  "can_be_accepted": false,
   "metrics": {
     "total_rows": 22,
     "valid_rows": 16,
@@ -90,7 +91,8 @@ The summary of the response (id, timestamps, and download links trimmed):
 }
 ```
 
-Six errors and four warnings across 22 rows give a quality score of 72.7.
+The register cannot be accepted, because the rules found errors in it. Six
+errors and four warnings across 22 rows give a quality score of 72.7.
 Sixteen rows carry no error. These are the ten findings, exactly as the API
 returned them. Row numbers refer to source file rows, counting the header as
 row 1.
@@ -155,6 +157,7 @@ curl --fail-with-body \
 {
   "filename": "register-corrected.csv",
   "quality_score": 100.0,
+  "can_be_accepted": true,
   "metrics": {
     "total_rows": 24,
     "valid_rows": 24,
@@ -169,7 +172,8 @@ curl --fail-with-body \
 }
 ```
 
-Score 100, no findings, every row valid.
+The register can be accepted: no error was found. The score is 100, there are no
+findings, and every row is valid.
 
 ## Step 5: try to diff the two revisions
 
@@ -213,9 +217,9 @@ curl --fail-with-body -o register-as-received-report.xlsx \
   http://localhost:8000/api/v1/validations/<id>/report.xlsx
 ```
 
-It has three sheets. `Summary` repeats the metrics above, with the time of the
-run and the version of the software that made it. `Issues` lists the ten
-findings with their rows, values and suggestions, and `Data` holds the parsed
-register under canonical headers. A PDF variant is available from the same
+It has three sheets. `Summary` repeats the decision and the metrics above, with
+the time of the run and the version of the software that made it. `Issues` lists
+the ten findings with their rows, values and suggestions, and `Data` holds the
+parsed register under canonical headers. A PDF variant is available from the same
 response. Validation ids are generated per upload, so your `<id>` and
 timestamps will differ; the findings will not.

@@ -68,6 +68,15 @@ class ValidationRun(Base):
         order_by="ValidationIssue.id",
     )
 
+    @property
+    def can_be_accepted(self) -> bool:
+        """Whether the register can be accepted: exactly when the validation found no error.
+
+        The warnings and the score play no part. It comes from the stored count, so a run
+        made by an earlier version has it too.
+        """
+        return self.error_count == 0
+
 
 class ValidationIssue(Base):
     __tablename__ = "validation_issues"

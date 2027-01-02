@@ -151,12 +151,38 @@ def _panel_types(validation: ValidationRun, shown: Callable[[str], str] = str) -
     return ", ".join(shown(one) for one in validation.panel_types) or "none"
 
 
+def _errors_listed(validation: ValidationRun) -> int:
+    """Count the errors in the list of the run, which can be cut, and not in its counts."""
+    return sum(issue.severity == "error" for issue in validation.issues)
+
+
+def _count_of(count: int, noun: str) -> str:
+    return f"{count:,} {noun}{'' if count == 1 else 's'}" if count else f"no {noun}"
+
+
+def _decision(validation: ValidationRun) -> str:
+    """Say whether the register can be accepted, and what that rests on."""
+    errors = _count_of(validation.error_count, "error")
+    if validation.can_be_accepted:
+        warnings = _count_of(validation.warning_count, "warning")
+        decision = f"Can be accepted: the rules found {errors} and {warnings}."
+    else:
+        decision = f"Cannot be accepted: the rules found {errors}."
+    if validation.issues_truncated:
+        decision += (
+            f" Errors found: {validation.error_count:,}."
+            f" Errors listed: {_errors_listed(validation):,}."
+        )
+    return decision
+
+
 def build_excel_report(validation: ValidationRun) -> bytes:
     return _workbook(
         [
             ("Validation ID", validation.id),
             ("Source file", validation.filename),
             ("Created at", _utc_isoformat(validation.created_at)),
+            ("Can be accepted", validation.can_be_accepted),
             ("Quality score", validation.quality_score),
             ("Total rows", validation.total_rows),
             ("Valid rows", validation.valid_rows),
@@ -164,6 +190,7 @@ def build_excel_report(validation: ValidationRun) -> bytes:
             ("Returned issue details", validation.returned_issue_count),
             ("Issue details truncated", validation.issues_truncated),
             ("Errors", validation.error_count),
+            ("Errors listed", _errors_listed(validation)),
             ("Warnings", validation.warning_count),
             ("Information", validation.info_count),
             ("Software version", validation.software_version or VERSION_NOT_RECORDED),
@@ -285,6 +312,15 @@ class _PdfReport:
         for name in ("Title", "Heading2"):
             self._styles[name].fontName = BOLD.fontName
         self._styles["BodyText"].fontName = REGULAR.fontName
+        self._styles.add(
+            ParagraphStyle(
+                "Decision",
+                parent=self._styles["BodyText"],
+                fontName=BOLD.fontName,
+                fontSize=12,
+                leading=16,
+            )
+        )
         self._cell = ParagraphStyle(
             "ReportBody",
             parent=self._styles["BodyText"],
@@ -351,6 +387,7 @@ def build_pdf_report(validation: ValidationRun) -> bytes:
     report.paragraph(
         f"Source: {text(validation.filename)} &nbsp;&nbsp; Validation ID: {escape(validation.id)}"
     )
+    report.paragraph(_decision(validation), "Decision")
     report.paragraph(f"{PANEL_TYPES_LABEL}: {_panel_types(validation, text)}")
     report.space(5)
     report.summary(

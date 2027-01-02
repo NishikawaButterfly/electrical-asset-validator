@@ -24,7 +24,8 @@ available another way, the chapter says so plainly.
 You give it an asset register — a spreadsheet with one row per piece of
 electrical equipment — and it tells you what is wrong with it: tags used twice,
 required cells left empty, ratings that cannot be real, loads pointing at panels
-that do not exist in the file. It scores the register, lists every finding with
+that do not exist in the file. It says whether the register can be accepted, which
+it can when no error was found, scores it, lists every finding with
 the row and field it came from, and exports that list as a PDF or an Excel
 workbook you can attach to a handover pack. It also compares two revisions of
 the same register, tells you which assets were added, removed, and changed, and

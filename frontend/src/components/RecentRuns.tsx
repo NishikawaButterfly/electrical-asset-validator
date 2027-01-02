@@ -3,6 +3,7 @@ import { Sentences } from "../i18n/Sentences";
 import type { RunSummary } from "../types/api";
 import { formatDate, formatQualityScore } from "../utils/format";
 import { describePanelTypes } from "../utils/panelTypes";
+import { DecisionPill } from "./Decision";
 import { Icon } from "./Icons";
 
 interface RecentRunsProps {
@@ -11,12 +12,6 @@ interface RecentRunsProps {
   error: Said | null;
   openingId: string | null;
   onOpen: (run: RunSummary) => void;
-}
-
-function qualityTone(score: number): string {
-  if (score >= 90) return "high";
-  if (score >= 75) return "medium";
-  return "low";
 }
 
 function describeFiles(run: RunSummary, language: PageLanguage): string {
@@ -35,11 +30,8 @@ function Outcome({ run }: { run: RunSummary }) {
     const issues = run.metrics.issue_count;
     return (
       <>
-        <span
-          className={`quality-pill quality-pill--${qualityTone(run.quality_score)}`}
-        >
-          {formatQualityScore(run.quality_score, language)}
-        </span>
+        <DecisionPill run={run} />
+        <span className="quality-pill">{formatQualityScore(run.quality_score, language)}</span>
         <span>{language.plural("recent.issues", issues)}</span>
       </>
     );

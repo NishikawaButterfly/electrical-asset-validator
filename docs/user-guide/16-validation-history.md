@@ -7,17 +7,22 @@
 At the bottom of the page, headed **Recent runs**. One entry per validation or
 comparison, newest first. Each shows when it ran, in your local time zone, and:
 
-- for a validation, the source filename, the quality score in a coloured pill, and
-  the finding count, and under the time the panel types that the run had, as
-  `Panel types named: MCC, DB`, `none`, or `not recorded` for a run made before
-  they were stored;
+- for a validation, the source filename, whether the register can be accepted, the
+  quality score, and the finding count, and under the time the panel types that the
+  run had, as `Panel types named: MCC, DB`, `none`, or `not recorded` for a run made
+  before they were stored;
 - for a comparison, both filenames, the word **Comparison**, and how many assets
   differ, which is the added, removed, and changed ones together.
 
+Whether the register can be accepted stands first and looks as it does in the
+result (chapter [6](06-running-a-validation.md#reading-the-decision)): with another
+icon and colour for an error, for a warning, and for neither. The score has one
+colour whatever its value.
+
 ```
 revision-a.csv → revision-b.csv   27 Dec 2026, 01:56   Comparison   6 assets differ
-revision-a.csv                    27 Dec 2026, 01:56          100   0 issues
-invalid-register.csv              27 Dec 2026, 01:56         58.2   12 issues
+revision-a.csv                    27 Dec 2026, 01:56   Can be accepted        100   0 issues
+invalid-register.csv              27 Dec 2026, 01:56   Cannot be accepted    58.2   12 issues
 ```
 
 Before your first run it reads **No runs yet — Completed runs will appear here.**
@@ -76,9 +81,9 @@ has passed. Chapter [20](20-troubleshooting.md) works through them.
 curl --cookie jar.txt http://localhost:8000/api/v1/validations
 ```
 
-Returns the summaries — id, filename, timestamp, software version, score, panel
-types, and metrics — newest first, but **not** the findings. Fetch a single run by id for
-those:
+Returns the summaries — id, filename, timestamp, software version, score,
+`can_be_accepted`, panel types, and metrics — newest first, but **not** the
+findings. Fetch a single run by id for those:
 
 ```bash
 curl --cookie jar.txt http://localhost:8000/api/v1/validations/<id>

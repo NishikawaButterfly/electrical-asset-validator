@@ -29,6 +29,7 @@ import type {
   ValidationResult,
   ValidationSummary,
 } from "./types/api";
+import { decisionKey } from "./utils/decision";
 import { formatQualityScore } from "./utils/format";
 import {
   mappingFor,
@@ -70,6 +71,7 @@ function validationSummary(result: ValidationResult): RunSummary {
     created_at: result.created_at,
     software_version: result.software_version,
     quality_score: result.quality_score,
+    can_be_accepted: result.can_be_accepted,
     panel_types: result.panel_types,
     metrics: result.metrics,
   };
@@ -449,6 +451,7 @@ export default function App() {
         validationResult.metrics.issue_count,
         {
           file: validationResult.filename,
+          decision: t(decisionKey(validationResult)),
           score: formatQualityScore(validationResult.quality_score, language),
         },
       );

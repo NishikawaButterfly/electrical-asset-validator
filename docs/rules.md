@@ -23,6 +23,11 @@ to the number of data rows. Informational findings do not reduce the score. A
 missing canonical column is a structural error: all rows become untrusted and
 the score is set to zero.
 
+A register can be accepted exactly when the validation found no error. Warnings,
+information and the score play no part in that, and the answer of the API has it
+as `can_be_accepted`. Warnings still need a review: a `SUPPLY_LOOP` of several
+boards, for example, is a warning and is usually a real problem.
+
 ## File acceptance
 
 Empty, unreadable, or structurally ambiguous files—including files with
