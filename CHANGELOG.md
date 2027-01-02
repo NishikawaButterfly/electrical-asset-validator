@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   442 seconds to 9. (#101)
 - The history no longer reads the stored register of every run that it lists, which could
   take more memory than a small server has. Only the Excel report reads it. (#101)
+- A result that is cut at 10,000 details lists every error before any warning, and every
+  warning before any information. It listed the first 9,999 findings in the order of the
+  rules, so a register with thousands of warnings could count an error and not list it. A
+  list that is cut is now in the order of severity, on the page, in the API and in both
+  reports, and its notice `FINDING_LIMIT_REACHED` says how many findings of each severity
+  were found and how many are listed. A result that fits is unchanged, and a run that was
+  stored before keeps its list. (#112)
 
 ## [0.3.0] - 2026-12-27
 

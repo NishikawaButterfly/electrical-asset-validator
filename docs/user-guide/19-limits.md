@@ -48,8 +48,8 @@ A finding shows at most 200 characters of the value that it objects to
 
 ## Findings per validation
 
-A validation returns at most **10,000 finding details**. The counts and the score
-still reflect everything that was found.
+A validation returns at most **10,000 finding details**: 9,999 findings and a
+notice. The counts and the score still reflect everything that was found.
 
 A 6,001-row register with two warnings on every row produced:
 
@@ -70,9 +70,25 @@ The last returned finding is the notice itself:
 
 ```
 warning  FINDING_LIMIT_REACHED
-The validation reached the 10,000-finding output limit. Correct the listed
+The validation found 0 errors, 12,000 warnings and 0 information findings. A
+result holds at most 10,000 details, so this one lists 0 errors, 9,999 warnings
+and 0 information findings, errors first, and this notice. Correct the listed
 findings and run validation again.
 ```
+
+**Which findings are listed.** Errors are kept before warnings, and warnings
+before information. A register with one error and 12,000 warnings lists the error
+and 9,998 warnings. Within one severity the first findings are kept. A list that
+is cut is in that order as well: errors, then warnings, then information, then the
+notice. A list that fits stays in the order described in chapter
+[10](10-reading-findings.md). The page, the API, the PDF and the workbook all
+show this same list, and neither report cuts it again.
+
+The notice gives the numbers that were found and the numbers that are listed.
+When the two numbers of errors are equal, every error is in the list. When the
+errors alone are more than the list can hold, it lists the first of them and no
+warning. The findings about the run itself, `TYPO_CHECK_INCOMPLETE` and
+`UNNAMED_PANEL_TYPE`, are always listed, with the information.
 
 **What this means for you.** The score is trustworthy; the list is not complete.
 The search box and severity filter only see what was returned
@@ -84,9 +100,10 @@ mistakes. In the example above, one change — adding the panel and circuit colu
 content — clears all 12,000. Fix the systematic cause, re-run, and the list will
 fit.
 
-In the Excel report, **Issues** and **Returned issue details** on the Summary
-sheet differ whenever this has happened, and **Issue details truncated** says
-`True` (chapter [15](15-xlsx-report.md)).
+In the Excel report, **Issue details truncated** on the Summary sheet says
+`True` whenever this has happened, and **Issues** is larger than **Returned
+issue details** when more than 10,000 findings were found (chapter
+[15](15-xlsx-report.md)).
 
 ## Typo comparisons
 

@@ -120,9 +120,12 @@ every row.
 Uploads are limited to 10 MiB by default, 50,000 non-empty data rows,
 64 columns, and 32,767 characters per cell. XLSX workbooks get extra safety
 limits on expanded archive size and compression ratio, and their used range
-may not extend beyond source row 250,000. A validation keeps at most 10,000
-finding details. Its metrics and quality score still count every finding, and
-the last returned finding says when that cap was reached. The search for typos
+may not extend beyond source row 250,000. A validation returns at most 10,000
+finding details: 9,999 findings and a notice. Its metrics and quality score
+still count every finding. A list that is cut keeps errors before warnings, and
+warnings before information, and is in that order. Its last detail is the
+notice, which says how many findings of each severity were found and how many
+are listed. The search for typos
 makes at most 250,000 comparisons, and the result says how many values it did
 not get to. A comparison of two revisions is rejected when it would produce
 more than 10,000 added, removed, or field-change details. Blank CSV lines are
@@ -579,7 +582,8 @@ browser bundle.
 - No multi-sheet import workflow.
 - Asset types are free text rather than a managed taxonomy.
 - Everything happens inside the request lifecycle: at most 50,000 non-empty
-  rows per file, at most 10,000 validation finding details, and comparisons
+  rows per file, at most 10,000 validation finding details (9,999 findings,
+  errors kept first, and the notice that the list was cut), and comparisons
   are rejected above 10,000 details. There are no asynchronous jobs, no
   pagination for result details, and no object storage.
 - No user accounts, role model, or approval workflow. The optional
