@@ -95,6 +95,10 @@ requests and unrecognized multipart fields.
 - `POST /api/v1/mappings` with JSON: `name`, `mapping`, and optionally `replace`
 - `DELETE /api/v1/mappings/{id}`
 
+Each `GET` route also takes `HEAD`, with the same checks, and answers it without the
+body. With `EAV_STATIC_DIR` the page never answers an address below `/api`: the API
+answers there as it does without the page, and refuses what it does not have.
+
 ## Saved mappings
 
 The table `saved_mappings` holds each mapping with the scope key of its owner, as
