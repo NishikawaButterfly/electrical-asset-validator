@@ -53,6 +53,8 @@ class ValidationResponse(BaseModel):
     created_at: datetime
     software_version: str | None
     quality_score: float = Field(ge=0, le=100)
+    # True exactly when the validation found no error, whatever the score and the warnings.
+    can_be_accepted: bool
     # The panel types that the register named for itself, or None for a run
     # made before they were stored.
     panel_types: list[str] | None = None
@@ -68,6 +70,7 @@ class ValidationHistoryItem(BaseModel):
     software_version: str | None
     quality_score: float
     # As in ValidationResponse.
+    can_be_accepted: bool
     panel_types: list[str] | None = None
     metrics: ValidationMetrics
 

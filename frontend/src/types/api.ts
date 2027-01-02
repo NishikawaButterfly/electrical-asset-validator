@@ -39,6 +39,8 @@ export interface ValidationResult {
   created_at: string;
   software_version: string | null;
   quality_score: number;
+  // Whether the validation found no error, which is what the API decides it by.
+  can_be_accepted: boolean;
   // Null for a run made before the panel types were stored.
   panel_types?: string[] | null;
   metrics: ValidationMetrics;
@@ -52,6 +54,7 @@ export interface ValidationSummary {
   created_at: string;
   software_version: string | null;
   quality_score: number;
+  can_be_accepted: boolean;
   panel_types?: string[] | null;
   metrics: ValidationMetrics;
 }

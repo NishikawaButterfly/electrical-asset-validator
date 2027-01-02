@@ -182,6 +182,7 @@ def _validation_response(
         created_at=_utc_datetime(validation.created_at),
         software_version=validation.software_version,
         quality_score=validation.quality_score,
+        can_be_accepted=validation.can_be_accepted,
         panel_types=validation.panel_types,
         metrics=_metrics(validation),
         issues=[
@@ -214,6 +215,7 @@ def _history_item(validation: ValidationRun) -> ValidationHistoryItem:
         created_at=_utc_datetime(validation.created_at),
         software_version=validation.software_version,
         quality_score=validation.quality_score,
+        can_be_accepted=validation.can_be_accepted,
         panel_types=validation.panel_types,
         metrics=_metrics(validation),
     )
