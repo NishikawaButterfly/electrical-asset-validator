@@ -58,7 +58,7 @@ async def test_health(client: AsyncClient) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "database": "ok",
     }
 

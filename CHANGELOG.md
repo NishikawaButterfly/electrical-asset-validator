@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-02
+
 ### Added
 
 - The page can be read in eleven languages: English, Spanish, Simplified Chinese,
@@ -92,6 +94,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   redirected it to the address without the slash. Behind a proxy that ends TLS the
   redirect could name `http`, and a client that followed it sent a file and its
   session again without encryption. (#119)
+- The first start of this version adds columns to three tables of the database and
+  keeps the runs in it. 0.3.0 does not start with that database any more, so make a
+  backup before you update: the README has the commands. No setting has to change.
+  Two answers of the API changed for a client: `HEAD` is answered where it got 405 or
+  404, and an address with one more slash at its end gets 404 where the API alone
+  redirected it.
 
 ### Fixed
 
@@ -222,7 +230,8 @@ First tagged release.
 - An image that serves the page and the API together (#4), a public demo with
   fictional data (#6), and a case study (#8).
 
-[Unreleased]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/NishikawaButterfly/electrical-asset-validator/releases/tag/v0.1.0
