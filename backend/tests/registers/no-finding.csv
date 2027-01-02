@@ -1,0 +1,2 @@
+asset_tag,asset_name,asset_type,location,panel_tag,circuit_ref,voltage_v,power_kw,status
+PNL-A,Main Panel,panel,Plant 1,,,400,0,active

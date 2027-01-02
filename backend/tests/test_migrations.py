@@ -135,6 +135,27 @@ async def test_a_run_of_0_2_0_stays_with_its_session(tmp_path: Path) -> None:
         assert report.json()["issues"][0]["rule"] == "UNKNOWN_PANEL_REFERENCE"
 
 
+@pytest.mark.parametrize(("errors", "accepted"), [(0, True), (2, False)])
+async def test_an_earlier_run_says_whether_its_register_can_be_accepted(
+    tmp_path: Path, errors: int, accepted: bool
+) -> None:
+    """The run of the 0.2.0 database has one warning. It is read with the errors given here too."""
+    path = tmp_path / "earlier.db"
+    make_database(path, "0.2.0")
+    execute(path, f"UPDATE validation_runs SET error_count = {errors}")  # noqa: S608
+    async with started(path) as client:
+        client.cookies.set("eav_session", OWNER)
+        [earlier] = (await client.get("/api/v1/validations")).json()
+        detail = (await client.get(f"/api/v1/validations/{earlier['id']}")).json()
+        xlsx = await client.get(detail["download_urls"]["excel"])
+
+    for answer in (earlier, detail):
+        assert answer["metrics"]["error_count"] == errors
+        assert answer.get("can_be_accepted") is accepted
+    sheet = load_workbook(BytesIO(xlsx.content))["Summary"]
+    assert ("Can be accepted", accepted) in list(sheet.values)
+
+
 async def test_the_version_that_made_an_earlier_run_is_not_recorded(
     tmp_path: Path, clean_csv: bytes
 ) -> None:

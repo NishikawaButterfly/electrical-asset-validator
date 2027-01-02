@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 import json
+import random
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from io import BytesIO
+from pathlib import Path
+from typing import Any
 
 import pytest
 from httpx import AsyncClient, Response
 from openpyxl import load_workbook
 
+from electrical_asset_validator.config import Settings
+from electrical_asset_validator.main import create_app
 from electrical_asset_validator.services.ingest import (
     CANONICAL_COLUMNS,
     MAX_CELL_CHARACTERS,
@@ -24,6 +29,23 @@ from tests.conftest import (
 )
 
 pytestmark = pytest.mark.anyio
+
+# The smallest register with a warning and no error, and the smallest without a finding.
+REGISTERS = Path(__file__).parent / "registers"
+HEADER = ",".join(CANONICAL_COLUMNS)
+# The rest of the row of a board after its tag: a correct one, and others with one fault each.
+CORRECT_BOARD = "Board,panel,Room A,,,400,0,active"
+BOARDS_WITH_AN_ERROR = [
+    "Board,panel,Room A,,,-5,0,active",
+    "Board,panel,Room A,,,400,many,active",
+    "Board,panel,Room A,,,400,0,on holiday",
+    ",panel,Room A,,,400,0,active",
+]
+BOARDS_WITH_A_WARNING = [
+    "Board,panel,Room A,,,400,0,ACTIVE",
+    "Board,panel,Room  A,,,400,0,active",
+    "Board,panel,Room A,DB-NONE,C-1,400,0,active",
+]
 
 
 def _files(content: bytes, filename: str = "assets.csv") -> dict[str, tuple[str, bytes, str]]:
@@ -55,6 +77,7 @@ async def test_validation_history_detail_and_reports(
         "created_at",
         "software_version",
         "quality_score",
+        "can_be_accepted",
         "panel_types",
         "metrics",
         "issues",
@@ -78,6 +101,7 @@ async def test_validation_history_detail_and_reports(
     assert history.status_code == 200
     assert isinstance(history.json(), list)
     assert history.json()[0]["id"] == payload["id"]
+    assert set(history.json()[0]) == set(payload) - {"issues", "download_urls"}
 
     detail = await client.get(f"/api/v1/validations/{payload['id']}")
     assert detail.status_code == 200
@@ -92,11 +116,121 @@ async def test_validation_history_detail_and_reports(
     assert workbook.sheetnames == ["Summary", "Issues", "Data"]
     assert workbook["Data"]["A2"].value == "PNL-A"
     assert workbook["Summary"]["B4"].value == payload["created_at"]
+    metrics = [row[0] for row in workbook["Summary"].values]
+    assert metrics[3:6] == ["Created at", "Can be accepted", "Quality score"]
+    assert workbook["Summary"]["B5"].value is True
 
     pdf = await client.get(payload["download_urls"]["pdf"])
     assert pdf.status_code == 200
     assert pdf.headers["content-type"].startswith("application/pdf")
     assert pdf.content.startswith(b"%PDF")
+
+
+async def _answers(client: AsyncClient, content: bytes) -> list[dict[str, Any]]:
+    """Validate a register. Return the answer, the stored run and its entry in the history."""
+    created = await client.post("/api/v1/validations", files=_files(content))
+    assert created.status_code == 201
+    run = created.json()
+    detail = await client.get(f"/api/v1/validations/{run['id']}")
+    history = await client.get("/api/v1/validations")
+    (entry,) = [item for item in history.json() if item["id"] == run["id"]]
+    return [run, detail.json(), entry]
+
+
+async def test_a_large_register_with_one_error_cannot_be_accepted(client: AsyncClient) -> None:
+    """One error among 1,000 rows leaves a score of 99.9, and the register still has it."""
+    rows = [f"DB-{number:04d},{CORRECT_BOARD}" for number in range(2, 1001)]
+    rows.insert(0, "DB-0001,Board,panel,Room A,DB-0001,C-1,400,0,active")
+
+    answers = await _answers(client, "\n".join([HEADER, *rows]).encode("utf-8"))
+
+    assert [issue["rule"] for issue in answers[0]["issues"]] == ["SUPPLY_LOOP"]
+    for answer in answers:
+        assert answer["metrics"]["total_rows"] == 1000
+        assert answer["metrics"]["error_count"] == 1
+        assert answer["quality_score"] == 99.9
+        assert answer.get("can_be_accepted") is False
+
+
+@pytest.mark.parametrize(("name", "warnings"), [("warnings-only", 1), ("no-finding", 0)])
+async def test_a_register_without_an_error_can_be_accepted(
+    client: AsyncClient, name: str, warnings: int
+) -> None:
+    for answer in await _answers(client, (REGISTERS / f"{name}.csv").read_bytes()):
+        metrics = answer["metrics"]
+        assert (metrics["error_count"], metrics["warning_count"]) == (0, warnings)
+        assert metrics["issue_count"] == warnings
+        assert answer.get("can_be_accepted") is True
+
+
+async def test_a_register_with_a_low_score_and_no_error_can_be_accepted(
+    client: AsyncClient,
+) -> None:
+    """Four warnings on the only row leave no score at all, and none of them is an error."""
+    row = "DB-001,Board,panel,Room  A,DB-NONE,c 1,400,0,ACTIVE"
+
+    for answer in await _answers(client, f"{HEADER}\n{row}\n".encode()):
+        metrics = answer["metrics"]
+        assert (metrics["error_count"], metrics["warning_count"]) == (0, 4)
+        assert answer["quality_score"] == 0
+        assert answer.get("can_be_accepted") is True
+
+
+async def test_a_register_without_a_column_cannot_be_accepted(client: AsyncClient) -> None:
+    content = (
+        b"asset_tag,asset_name,asset_type,location,panel_tag,circuit_ref,voltage_v,power_kw\n"
+        b"PNL-A,Main Panel,panel,Plant 1,,,400,0\n"
+    )
+
+    answers = await _answers(client, content)
+
+    assert "MISSING_COLUMN" in [issue["rule"] for issue in answers[0]["issues"]]
+    assert [answer.get("can_be_accepted") for answer in answers] == [False] * 3
+
+
+async def test_a_register_can_be_accepted_exactly_when_it_has_no_error(
+    client: AsyncClient,
+) -> None:
+    """The score and the warnings play no part, over registers of many sizes and faults."""
+    choice = random.Random(114)  # noqa: S311 -- the same registers in each run
+    seen = set()
+    for _ in range(120):
+        boards = [CORRECT_BOARD] * choice.choice([1, 3, 10, 40, 200])
+        for faults in (BOARDS_WITH_AN_ERROR, BOARDS_WITH_A_WARNING):
+            for _ in range(choice.choice([0, 0, 1, 2, 30])):
+                boards[choice.randrange(len(boards))] = choice.choice(faults)
+        rows = [f"DB-{number:03d},{board}" for number, board in enumerate(boards, start=1)]
+
+        answers = await _answers(client, "\n".join([HEADER, *rows]).encode("utf-8"))
+
+        # Counted here from the findings, and not taken from the counts of the answer.
+        severities = [issue["severity"] for issue in answers[0]["issues"]]
+        accepted = "error" not in severities
+        assert [answer.get("can_be_accepted") for answer in answers] == [accepted] * 3, rows
+        assert answers[0]["metrics"]["error_count"] == severities.count("error")
+        seen.add((accepted, "warning" in severities, answers[0]["quality_score"] >= 90))
+
+    # Both decisions were seen with a high score and with a low one, with warnings and without.
+    # A register without an error and without a warning always scores 100.
+    assert seen == {
+        (accepted, warned, high)
+        for accepted in (True, False)
+        for warned in (True, False)
+        for high in (True, False)
+    } - {(True, False, False)}
+
+
+def test_the_api_describes_the_decision_as_a_part_of_both_answers() -> None:
+    schemas = create_app(Settings(docs_enabled=False)).openapi()["components"]["schemas"]
+
+    for name in ("ValidationResponse", "ValidationHistoryItem"):
+        fields = list(schemas[name]["properties"])
+        assert "can_be_accepted" in fields, name
+        assert schemas[name]["properties"]["can_be_accepted"]["type"] == "boolean"
+        assert "can_be_accepted" in schemas[name]["required"]
+        assert fields.index("can_be_accepted") == fields.index("quality_score") + 1
+    for name in ("ValidationMetrics", "ComparisonResponse", "ComparisonHistoryItem"):
+        assert "can_be_accepted" not in schemas[name]["properties"], name
 
 
 async def test_validation_issues_are_persisted_with_string_ids(

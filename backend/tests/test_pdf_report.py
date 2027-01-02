@@ -119,6 +119,36 @@ def test_each_page_says_when_the_run_was_made_by_which_version_and_its_number(
 
 
 @pytest.mark.parametrize(
+    ("errors", "warnings", "decision"),
+    [
+        (1, 0, "Cannot be accepted: the rules found 1 error."),
+        (7, 5, "Cannot be accepted: the rules found 7 errors."),
+        (0, 1, "Can be accepted: the rules found no error and 1 warning."),
+        (0, 5, "Can be accepted: the rules found no error and 5 warnings."),
+        (0, 0, "Can be accepted: the rules found no error and no warning."),
+    ],
+)
+def test_the_pdf_says_first_whether_the_register_can_be_accepted(
+    errors: int, warnings: int, decision: str
+) -> None:
+    run = validation()
+    run.error_count, run.warning_count = errors, warnings
+    run.quality_score = 99.9
+
+    report = read_pdf(build_pdf_report(run)).blocks
+
+    assert decision in report
+    assert report.count(decision) == 1
+    # Under the line of the source, and before everything else about the result.
+    (source,) = [at for at, block in enumerate(report) if block.startswith("Source: ")]
+    assert report.index(decision) == source + 1
+    for other in ("Panel types named: not recorded", "Quality score", "99.9", "Findings"):
+        assert report.index(other) > report.index(decision), other
+    # The list is whole, so nothing is said of a part of it.
+    assert [block for block in report if "Errors listed" in block] == []
+
+
+@pytest.mark.parametrize(
     "created_at",
     [
         # SQLite gives the time back without its zone.
