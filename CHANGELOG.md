@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- In a window of 720 pixels or less, the heading of the recent runs starts at the
+  edge of its panel, as the other headings of the page do, and its icon stands
+  beside it. Before, both were centred. The arrow at the end of a run stands on
+  the line of the name of its file. Before, it could wrap and stand alone on a
+  line below the decision and the score. (#117)
+
 ## [0.4.0] - 2027-01-02
 
 ### Added
