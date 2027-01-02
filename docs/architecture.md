@@ -75,6 +75,10 @@ blocking data-quality failures.
 - validation summary, findings table, and comparison review
 - report download links
 - no client-side source of truth for engineering rules
+- the sentences of the page in eleven languages, one file for each: English is
+  part of the script, and another language is a file that the page asks for
+  when it is chosen. No call to the API names the language of a reader, and
+  the text of the server stays in English.
 
 ### Backend
 

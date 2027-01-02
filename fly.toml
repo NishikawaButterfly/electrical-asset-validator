@@ -3,7 +3,9 @@ primary_region = "ams"
 
 [build]
   [build.args]
-    VITE_DEMO_NOTICE = "Public demo. Uploads stay private to your browser session and are deleted after 30 minutes. Never upload a real asset register; use the sample files."
+    # The page shows its own notice of a public demo, in the language of the
+    # reader, with the minutes that EAV_DEMO_RETENTION_MINUTES sets below.
+    VITE_PUBLIC_DEMO = "true"
 
 [env]
   EAV_DOCS_ENABLED = "true"

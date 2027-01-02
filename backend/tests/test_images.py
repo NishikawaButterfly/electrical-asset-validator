@@ -107,7 +107,9 @@ EXPECTED = {
         "COPY frontend/ .",
         "ARG VITE_API_BASE_URL=",
         "ARG VITE_DEMO_NOTICE=",
-        "ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} VITE_DEMO_NOTICE=${VITE_DEMO_NOTICE}",
+        "ARG VITE_PUBLIC_DEMO=",
+        "ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} VITE_DEMO_NOTICE=${VITE_DEMO_NOTICE}"
+        " VITE_PUBLIC_DEMO=${VITE_PUBLIC_DEMO}",
         "RUN npm run build",
         *shared_stages("backend/"),
         "ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1",
@@ -279,6 +281,37 @@ STEPS = {
         "if: ${{ !cancelled() }}",
         "run: npm audit --omit=dev --audit-level=low",
     ],
+    # The job that opens the page in a browser: what it builds, what it
+    # installs, and that it cannot pass without running its tests.
+    "Install what builds the page": ["working-directory: frontend", "run: npm ci"],
+    "Build the page as the public demo does": [
+        "working-directory: frontend",
+        "env:",
+        'VITE_PUBLIC_DEMO: "true"',
+        "run: npm run build",
+    ],
+    "Install backend with the browser group": [
+        "working-directory: backend",
+        "run: |",
+        "uv export --frozen --no-default-groups --extra dev --group image --group build"
+        " --group browser --no-emit-project"
+        ' --output-file "${RUNNER_TEMP}/requirements-browser.txt"',
+        INSTALL_LOCKED + ' "${RUNNER_TEMP}/requirements-browser.txt"',
+        "python -m pip install --no-deps --no-build-isolation --check-build-dependencies"
+        " --no-index --editable .",
+        "python -m pip check",
+    ],
+    "Install Chromium": ["run: python -m playwright install --with-deps chromium"],
+    "Install a font for each script": [
+        "run: sudo apt-get install --yes --no-install-recommends fonts-noto-core fonts-noto-cjk",
+    ],
+    "Open the page in each language": [
+        "working-directory: backend",
+        "env:",
+        'PAGE_BROWSER_REQUIRED: "1"',
+        "PAGE_SCREENSHOTS: ${{ runner.temp }}/page-pictures",
+        "run: python -m pytest -m browser",
+    ],
 }
 
 # The rest of the workflow, as one line: when it runs, and what it sets for
@@ -294,6 +327,8 @@ AROUND_THE_STEPS = (
     " defaults: run: shell: bash working-directory: backend steps:"
     " frontend: name: Frontend runs-on: ubuntu-latest"
     " defaults: run: shell: bash working-directory: frontend steps:"
+    " browser: name: Page in a browser (Chromium)"
+    " runs-on: ubuntu-latest timeout-minutes: 20 steps:"
 )
 
 # The advisories the audit accepts because no release fixes them yet, each
@@ -431,6 +466,14 @@ def test_an_edit_that_changes_what_an_image_holds_is_noticed(edit: str, tmp_path
     assert instructions(edited) != EXPECTED[name]
 
 
+def test_ci_asks_each_image_that_holds_the_page_for_every_language() -> None:
+    """Both images build the page, and each serves its files in its own way."""
+    asked = "python backend/tests/served_languages.py http://127.0.0.1:{}"
+    demo = step("Smoke-test the single-container image")
+    assert demo.index(asked.format(8001)) < demo.index("docker rm --force demo")
+    assert asked.format(3000) in step("Verify API and frontend health")
+
+
 def test_compose_and_fly_run_the_images_as_they_are_built() -> None:
     """A setting can name another Dockerfile, or start a container with a
     command that installs something first, so any setting that is not listed
@@ -509,6 +552,10 @@ def test_ci_audits_and_checks_what_the_images_export() -> None:
         "Check that each image holds exactly the locked set": [image, image],
         "Install backend": [sorted([*image, ("--group", "build"), ("--extra", "dev")])],
         "Audit what the images install": [image, build],
+        # The browser job tests on what the backend job does, and Playwright.
+        "Install backend with the browser group": [
+            sorted([*image, ("--group", "build"), ("--extra", "dev"), ("--group", "browser")])
+        ],
     }
 
 

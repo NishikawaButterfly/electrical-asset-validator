@@ -9,6 +9,7 @@ type IconName =
   | "compare"
   | "download"
   | "file"
+  | "globe"
   | "info"
   | "search"
   | "shield"
@@ -59,6 +60,13 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M9 13h6M9 17h4" />
     </>
   ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z" />
+    </>
+  ),
   info: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -102,10 +110,19 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
 };
 
-export function Icon({ name, ...props }: IconProps) {
+// The icons that point along the line of reading. The styles turn them where a language is
+// written from right to left.
+const POINTING = new Set<IconName>(["arrow-right", "chevron-left", "chevron-right"]);
+
+export function Icon({ name, className, ...props }: IconProps) {
+  const classes = [POINTING.has(name) ? "icon--pointing" : "", className ?? ""]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <svg
       aria-hidden="true"
+      className={classes || undefined}
       fill="none"
       height="24"
       viewBox="0 0 24 24"

@@ -1,3 +1,5 @@
+import { useLanguage, type PageLanguage, type Said } from "../i18n/language";
+import { Sentences } from "../i18n/Sentences";
 import type { RunSummary } from "../types/api";
 import { formatDate, formatQualityScore } from "../utils/format";
 import { describePanelTypes } from "../utils/panelTypes";
@@ -6,7 +8,7 @@ import { Icon } from "./Icons";
 interface RecentRunsProps {
   items: RunSummary[];
   loading: boolean;
-  error: string | null;
+  error: Said | null;
   openingId: string | null;
   onOpen: (run: RunSummary) => void;
 }
@@ -17,13 +19,18 @@ function qualityTone(score: number): string {
   return "low";
 }
 
-function describeFiles(run: RunSummary): string {
+function describeFiles(run: RunSummary, language: PageLanguage): string {
   return run.kind === "validation"
     ? run.filename
-    : `${run.before_filename} → ${run.after_filename}`;
+    : language.t("recent.files", {
+        before: run.before_filename,
+        after: run.after_filename,
+      });
 }
 
 function Outcome({ run }: { run: RunSummary }) {
+  const language = useLanguage();
+
   if (run.kind === "validation") {
     const issues = run.metrics.issue_count;
     return (
@@ -31,11 +38,9 @@ function Outcome({ run }: { run: RunSummary }) {
         <span
           className={`quality-pill quality-pill--${qualityTone(run.quality_score)}`}
         >
-          {formatQualityScore(run.quality_score)}
+          {formatQualityScore(run.quality_score, language)}
         </span>
-        <span>
-          {issues.toLocaleString()} {issues === 1 ? "issue" : "issues"}
-        </span>
+        <span>{language.plural("recent.issues", issues)}</span>
       </>
     );
   }
@@ -44,11 +49,11 @@ function Outcome({ run }: { run: RunSummary }) {
   const different = added + removed + changed;
   return (
     <>
-      <span className="comparison-pill">Comparison</span>
+      <span className="comparison-pill">{language.t("recent.comparison")}</span>
       <span>
         {different === 0
-          ? "No differences"
-          : `${different.toLocaleString()} ${different === 1 ? "asset differs" : "assets differ"}`}
+          ? language.t("recent.same")
+          : language.plural("recent.different", different)}
       </span>
     </>
   );
@@ -61,19 +66,22 @@ export function RecentRuns({
   openingId,
   onOpen,
 }: RecentRunsProps) {
+  const language = useLanguage();
+  const { t } = language;
+
   return (
     <section className="panel recent-panel" aria-labelledby="recent-title">
       <div className="panel__header recent-header">
         <div>
-          <p className="eyebrow">History</p>
-          <h2 id="recent-title">Recent runs</h2>
-          <p>Reopen an earlier validation or comparison.</p>
+          <p className="eyebrow">{t("recent.eyebrow")}</p>
+          <h2 id="recent-title">{t("recent.title")}</h2>
+          <p>{t("recent.text")}</p>
         </div>
         <Icon name="clock" />
       </div>
 
       {loading ? (
-        <div className="recent-loading" aria-label="Loading recent runs">
+        <div className="recent-loading" aria-label={t("recent.loading")}>
           <span />
           <span />
           <span />
@@ -82,16 +90,18 @@ export function RecentRuns({
         <div className="quiet-state">
           <Icon name="info" />
           <div>
-            <strong>History is unavailable</strong>
-            <p>{error}</p>
+            <strong>{t("recent.unavailable")}</strong>
+            <p>
+              <Sentences said={[error]} />
+            </p>
           </div>
         </div>
       ) : items.length === 0 ? (
         <div className="quiet-state">
           <Icon name="file" />
           <div>
-            <strong>No runs yet</strong>
-            <p>Completed runs will appear here.</p>
+            <strong>{t("recent.empty.title")}</strong>
+            <p>{t("recent.empty.text")}</p>
           </div>
         </div>
       ) : (
@@ -109,19 +119,21 @@ export function RecentRuns({
                   <Icon name={run.kind === "validation" ? "file" : "compare"} />
                 </span>
                 <span>
-                  <strong title={describeFiles(run)}>
-                    {describeFiles(run)}
+                  <strong title={describeFiles(run, language)}>
+                    <bdi>{describeFiles(run, language)}</bdi>
                   </strong>
-                  <small>{formatDate(run.created_at)}</small>
+                  <small>
+                    <time dateTime={run.created_at}>{formatDate(run.created_at, language)}</time>
+                  </small>
                   {run.kind === "validation" && (
-                    <small>{describePanelTypes(run.panel_types)}</small>
+                    <small>{describePanelTypes(run.panel_types, language)}</small>
                   )}
                 </span>
               </span>
               <span className="recent-item__meta">
                 <Outcome run={run} />
                 {openingId === run.id ? (
-                  <span className="mini-spinner" aria-label="Opening run" />
+                  <span className="mini-spinner" aria-label={t("recent.opening")} />
                 ) : (
                   <Icon name="chevron-right" />
                 )}

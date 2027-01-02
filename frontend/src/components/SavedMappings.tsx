@@ -5,9 +5,12 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { api, ApiError, getErrorMessage } from "../api/client";
+import { api, ApiError } from "../api/client";
+import { useLanguage, type Said } from "../i18n/language";
+import { Sentences } from "../i18n/Sentences";
 import type { SavedMapping } from "../types/api";
 import {
+  FILE_NAMES,
   applySaved,
   changesSomething,
   describeOffers,
@@ -23,12 +26,12 @@ interface SavedMappingsProps {
   selections: MappingSelections;
   disabled: boolean;
   /** Who shares the saved mappings and how long the server keeps them. */
-  note: string;
+  note: Said[];
   onApply: (selections: MappingSelections) => void;
   /** The panel types of the field, where the tab has one. */
   panelTypes?: string[];
   onApplyPanelTypes?: (types: string[]) => void;
-  onPanelTypesRefused?: (message: string) => void;
+  onPanelTypesRefused?: (error: unknown) => void;
   children: ReactNode;
 }
 
@@ -36,13 +39,14 @@ interface SavedMappingsProps {
 type Part = "choose" | "save";
 
 interface QuestionProps {
-  text: string;
+  text: ReactNode;
   answer: string;
   onAnswer: () => void;
   onCancel: () => void;
 }
 
 function Question({ text, answer, onAnswer, onCancel }: QuestionProps) {
+  const { t } = useLanguage();
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => cancelRef.current?.focus(), []);
 
@@ -69,7 +73,7 @@ function Question({ text, answer, onAnswer, onCancel }: QuestionProps) {
         ref={cancelRef}
         type="button"
       >
-        Cancel
+        {t("saved.cancel")}
       </button>
     </div>
   );
@@ -88,7 +92,10 @@ export function SavedMappings({
 }: SavedMappingsProps) {
   const [items, setItems] = useState<SavedMapping[]>([]);
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const [status, setStatus] = useState<{ part: Part; text: string } | null>(null);
+  const language = useLanguage();
+  const { t } = language;
+  // What the panel said, as keys and values: it is written again when the language changes.
+  const [status, setStatus] = useState<{ part: Part; said: Said[] } | null>(null);
   const [question, setQuestion] = useState<Part | null>(null);
   const [name, setName] = useState("");
   const [source, setSource] = useState("");
@@ -118,7 +125,7 @@ export function SavedMappings({
         if (controller.signal.aborted) return;
         setStatus({
           part: "choose",
-          text: `The saved mappings could not be loaded. ${getErrorMessage(error)}`,
+          said: [{ key: "saved.unloaded" }, { error }],
         });
       });
     return () => controller.abort();
@@ -138,8 +145,8 @@ export function SavedMappings({
   const savable = savableMappings(files, selections);
   const toSave = savable.find((option) => option.name === source) ?? savable[0];
 
-  const say = (part: Part, text: string) => {
-    setStatus({ part, text });
+  const say = (part: Part, ...said: Said[]) => {
+    setStatus({ part, said });
     setQuestion(null);
   };
 
@@ -154,45 +161,49 @@ export function SavedMappings({
   };
 
   const handleApply = () => {
-    if (!chosen) return say("choose", "Choose a saved mapping first.");
+    if (!chosen) return say("choose", { key: "saved.choose.first" });
     const applied = applySaved(files, selections, chosen);
     setChosenId(chosen.id);
     onApply(applied.selections);
     // A mapping without panel types leaves the field as it is.
     const types = onApplyPanelTypes ? (chosen.panel_types ?? []) : [];
     if (types.length > 0) onApplyPanelTypes?.(types);
-    say(
-      "choose",
+    const named: Said[] =
       types.length > 0
-        ? `${applied.report} Panel types: ${types.join("; ")}.`
-        : applied.report,
-    );
+        ? [
+            {
+              key: "saved.panelTypes",
+              values: { types: { items: types, pair: "saved.panelTypes.pair" } },
+            },
+          ]
+        : [];
+    say("choose", ...applied.report, ...named);
   };
 
   const handleDelete = () =>
     once(async () => {
       if (!chosen) return;
-      let text = `Deleted “${chosen.name}”.`;
+      let said: Said = { key: "saved.deleted", values: { name: chosen.name } };
       try {
         await api.deleteMapping(chosen.id);
       } catch (error) {
-        text = getErrorMessage(error);
+        said = { error };
         if (!(error instanceof ApiError && error.status === 404)) {
           deleteRef.current?.focus();
-          return say("choose", text);
+          return say("choose", said);
         }
       }
       const left = items.filter(({ id }) => id !== chosen.id);
       (left.length > 0 ? deleteRef : nameRef).current?.focus();
       setItems(left);
       setChosenId(null);
-      say("choose", text);
+      say("choose", said);
     });
 
   const handleSave = (replace: boolean) =>
     once(async () => {
       if (replace) nameRef.current?.focus();
-      if (!toSave) return say("save", "Map a column first.");
+      if (!toSave) return say("save", { key: "saved.map.first" });
       try {
         const saved = await api.saveMapping(
           name,
@@ -216,13 +227,13 @@ export function SavedMappings({
         );
         setChosenId(saved.id);
         setName("");
-        say("save", `Saved “${saved.name}”.`);
+        say("save", { key: "saved.saved", values: { name: saved.name } });
       } catch (error) {
         if (onPanelTypesRefused && refusedPanelTypes(error)) {
-          onPanelTypesRefused(error.message);
-          return say("save", "Not saved. See the field for panel types.");
+          onPanelTypesRefused(error);
+          return say("save", { key: "saved.refused.panelTypes" });
         }
-        say("save", getErrorMessage(error));
+        say("save", { error });
         if (!replace && error instanceof ApiError && error.status === 409) {
           setQuestion("save");
         }
@@ -231,19 +242,22 @@ export function SavedMappings({
 
   const handleNameKey = (event: KeyboardEvent) => {
     if (event.key !== "Enter") return;
+    // Japanese and Chinese are typed by composing, and this Enter takes the characters that are
+    // offered. Safari ends the composition before it tells the key, which then has this code.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     // Without this, Enter would start the analysis.
     event.preventDefault();
     void handleSave(false);
   };
 
   const statusLine = (part: Part) => {
-    let text = "";
-    if (status?.part === part) text = status.text;
-    else if (part === "choose" && !status) text = describeOffers(files, offers);
+    let said: Said[] = [];
+    if (status?.part === part) said = status.said;
+    else if (part === "choose" && !status) said = describeOffers(files, offers);
     // The question says it when there is one.
     return (
       <p className="saved-mapping__status" role="status">
-        {question === part ? "" : text}
+        {question === part ? "" : <Sentences said={said} />}
       </p>
     );
   };
@@ -252,7 +266,7 @@ export function SavedMappings({
     <>
       {items.length > 0 && (
         <div className="saved-mapping">
-          <label htmlFor="saved-mapping-select">Saved mapping</label>
+          <label htmlFor="saved-mapping-select">{t("saved.select.label")}</label>
           <select
             disabled={disabled}
             id="saved-mapping-select"
@@ -262,9 +276,10 @@ export function SavedMappings({
             }}
             value={chosen?.id ?? ""}
           >
-            <option value="">Choose a saved mapping</option>
+            <option value="">{t("saved.select.none")}</option>
             {items.map((item) => (
-              <option key={item.id} value={item.id}>
+              // A name that a user gave.
+              <option dir="auto" key={item.id} value={item.id}>
                 {item.name}
               </option>
             ))}
@@ -275,7 +290,7 @@ export function SavedMappings({
             onClick={handleApply}
             type="button"
           >
-            Apply mapping
+            {t("saved.apply")}
           </button>
           <button
             className="button button--secondary button--small"
@@ -283,24 +298,24 @@ export function SavedMappings({
             onClick={() =>
               chosen
                 ? setQuestion("choose")
-                : say("choose", "Choose a saved mapping first.")
+                : say("choose", { key: "saved.choose.first" })
             }
             ref={deleteRef}
             type="button"
           >
-            Delete mapping
+            {t("saved.delete")}
           </button>
         </div>
       )}
       {question === "choose" && chosen && (
         <Question
-          answer="Delete"
+          answer={t("saved.delete.answer")}
           onAnswer={() => void handleDelete()}
           onCancel={() => {
             setQuestion(null);
             deleteRef.current?.focus();
           }}
-          text={`Delete the saved mapping “${chosen.name}”?`}
+          text={t("saved.delete.question", { name: chosen.name })}
         />
       )}
       {statusLine("choose")}
@@ -308,7 +323,7 @@ export function SavedMappings({
       <div className="saved-mapping">
         {savable.length > 1 && (
           <>
-            <label htmlFor="saved-mapping-source">Choices to save</label>
+            <label htmlFor="saved-mapping-source">{t("saved.source.label")}</label>
             <select
               disabled={disabled}
               id="saved-mapping-source"
@@ -317,13 +332,13 @@ export function SavedMappings({
             >
               {savable.map((option) => (
                 <option key={option.name} value={option.name}>
-                  {option.name}
+                  {option.name === "file" ? "" : t(FILE_NAMES[option.name])}
                 </option>
               ))}
             </select>
           </>
         )}
-        <label htmlFor="saved-mapping-name">Save these choices as</label>
+        <label htmlFor="saved-mapping-name">{t("saved.name.label")}</label>
         <input
           aria-describedby="saved-mapping-note"
           autoComplete="off"
@@ -332,10 +347,10 @@ export function SavedMappings({
           onChange={(event) => {
             setName(event.target.value);
             // A question about the earlier name is no answer for this one.
-            if (question === "save") say("save", "");
+            if (question === "save") say("save");
           }}
           onKeyDown={handleNameKey}
-          placeholder="Name of the mapping"
+          placeholder={t("saved.name.placeholder")}
           ref={nameRef}
           type="text"
           value={name}
@@ -346,23 +361,29 @@ export function SavedMappings({
           onClick={() => void handleSave(false)}
           type="button"
         >
-          Save mapping
+          {t("saved.save")}
         </button>
       </div>
       {question === "save" && status && (
         <Question
-          answer="Replace"
+          answer={t("saved.replace.answer")}
           onAnswer={() => void handleSave(true)}
           onCancel={() => {
-            say("save", "");
+            say("save");
             nameRef.current?.focus();
           }}
-          text={`${status.text} Replace it?`}
+          text={
+            <>
+              <Sentences said={status.said} />
+              {language.gap}
+              {t("saved.replace.question")}
+            </>
+          }
         />
       )}
       {statusLine("save")}
       <p className="saved-mapping__note" id="saved-mapping-note">
-        {note}
+        {note.map(language.say).join(language.gap)}
       </p>
     </>
   );

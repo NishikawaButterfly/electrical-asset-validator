@@ -210,6 +210,13 @@ There is no timeout you can configure and no background processing: a validation
 runs inside the request that started it, and everything above is sized so that
 completes promptly. There is also no way to cancel a running validation.
 
+## Languages
+
+The page has eleven languages (chapter
+[4](04-uploading.md#the-language-of-the-page)). The reports, the API and this
+manual are in English, and so is every text that the server sends: the message
+and the suggestion of a finding, and the sentence of a refusal.
+
 ## What has no limit
 
 - **The number of validations you may run.** No quota, no rate limit in the

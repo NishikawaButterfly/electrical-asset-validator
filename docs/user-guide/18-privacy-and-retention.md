@@ -103,6 +103,10 @@ banner says what it is:
 > Public demo. Uploads stay private to your browser session and are deleted
 > after 30 minutes. Never upload a real asset register; use the sample files.
 
+The page writes it in the language you chose (chapter
+[4](04-uploading.md#the-language-of-the-page)), with the minutes that the
+server reports.
+
 Take that literally. Specifically:
 
 - **It is open.** No token. Anyone on the internet can use it.

@@ -1,5 +1,7 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useLanguage } from "../i18n/language";
 import { isAcceptedAssetFile } from "../utils/files";
+import { formatBytes } from "../utils/format";
 import { Icon } from "./Icons";
 
 const ACCEPT_ATTRIBUTE =
@@ -12,13 +14,8 @@ interface FileDropzoneProps {
   file: File | null;
   disabled?: boolean;
   onFileChange: (file: File | null) => void;
-  onInvalidFile: (message: string) => void;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  /** Called for a file that is neither CSV nor XLSX. The form says so. */
+  onInvalidFile: () => void;
 }
 
 export function FileDropzone({
@@ -30,6 +27,8 @@ export function FileDropzone({
   onFileChange,
   onInvalidFile,
 }: FileDropzoneProps) {
+  const language = useLanguage();
+  const { t } = language;
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -37,7 +36,7 @@ export function FileDropzone({
     if (!candidate) return;
 
     if (!isAcceptedAssetFile(candidate)) {
-      onInvalidFile("Choose a CSV or XLSX file.");
+      onInvalidFile();
       return;
     }
 
@@ -59,7 +58,7 @@ export function FileDropzone({
     <div className="file-field">
       <div className="file-field__heading">
         <label htmlFor={id}>{label}</label>
-        <span>CSV or XLSX</span>
+        <span>{t("file.formats")}</span>
       </div>
       <p className="file-field__description" id={`${id}-description`}>
         {description}
@@ -71,11 +70,15 @@ export function FileDropzone({
             <Icon name="file" />
           </span>
           <span className="selected-file__details">
-            <strong title={file.name}>{file.name}</strong>
-            <small>{formatBytes(file.size)}</small>
+            <strong title={file.name}>
+              <bdi>{file.name}</bdi>
+            </strong>
+            <small>
+              <bdi>{formatBytes(file.size, language)}</bdi>
+            </small>
           </span>
           <button
-            aria-label={`Remove ${file.name}`}
+            aria-label={t("file.remove", { name: file.name })}
             className="icon-button"
             disabled={disabled}
             onClick={() => onFileChange(null)}
@@ -103,8 +106,8 @@ export function FileDropzone({
             <Icon name="upload" />
           </span>
           <div>
-            <strong>Drop your file here</strong>
-            <p>or choose it from your computer</p>
+            <strong>{t("file.drop.title")}</strong>
+            <p>{t("file.drop.text")}</p>
           </div>
           <button
             className="button button--secondary button--small"
@@ -112,7 +115,7 @@ export function FileDropzone({
             onClick={() => inputRef.current?.click()}
             type="button"
           >
-            Choose file
+            {t("file.choose")}
           </button>
         </div>
       )}
