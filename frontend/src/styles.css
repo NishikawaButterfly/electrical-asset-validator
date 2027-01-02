@@ -2128,8 +2128,18 @@ footer span:first-child {
     max-width: none;
   }
 
+  /* The heading of the runs keeps its icon beside it, so it starts at the edge of the panel. */
+  .recent-header {
+    flex-direction: row;
+  }
+
+  .recent-header > svg {
+    flex: 0 0 auto;
+  }
+
   /* The decision, the score and the findings of a run stand below its file. */
   .recent-item {
+    position: relative;
     align-items: flex-start;
     flex-direction: column;
   }
@@ -2143,9 +2153,21 @@ footer span:first-child {
     padding-inline-start: 49px;
   }
 
+  /* The arrow stands at the end of the line of the name, and the name leaves it its room. In
+     the line of the decision it would be the first to wrap, and stand alone on a line. */
   .recent-item__meta > svg,
   .recent-item__meta > .mini-spinner {
-    margin-inline-start: auto;
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 27px;
+  }
+
+  .recent-item__meta > svg {
+    height: 17px;
+  }
+
+  .recent-item__file strong {
+    margin-inline-end: 32px;
   }
 }
 
@@ -2287,6 +2309,11 @@ footer span:first-child {
   .recent-item {
     padding-inline-end: 19px;
     padding-inline-start: 19px;
+  }
+
+  .recent-item__meta > svg,
+  .recent-item__meta > .mini-spinner {
+    inset-inline-end: 19px;
   }
 
   footer {
